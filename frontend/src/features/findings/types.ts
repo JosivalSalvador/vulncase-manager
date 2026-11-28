@@ -64,3 +64,14 @@ export type PossibleDuplicate = {
 export type CreatedFinding = Finding & {
   possibleDuplicates: PossibleDuplicate[]
 }
+
+// Uma linha do histórico de status. fromStatus nulo marca a criação do achado.
+export type FindingHistoryEntry = {
+  id: string
+  findingId: string
+  fromStatus: FindingStatus | null
+  toStatus: FindingStatus
+  changedById: string
+  createdAt: string
+  changedBy: FindingPerson
+}

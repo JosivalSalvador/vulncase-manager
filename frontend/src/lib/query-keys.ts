@@ -25,6 +25,12 @@ export const queryKeys = {
   projectFindings: (id: string) => ["projects", "findings", id] as const,
   findingList: (id: string, params: object) =>
     ["projects", "findings", id, "list", params] as const,
+  // Detalhe e histórico ficam debaixo do mesmo prefixo: criar, editar, mudar o
+  // status ou excluir já atualizam os dois.
+  findingDetail: (id: string, findingId: string) =>
+    ["projects", "findings", id, "detail", findingId] as const,
+  findingHistory: (id: string, findingId: string, params: object) =>
+    ["projects", "findings", id, "history", findingId, params] as const,
   // Fica fora do prefixo dos achados: salvar não pode refazer esta consulta com
   // o formulário aberto, senão o achado novo apareceria como duplicata dele.
   findingDuplicates: (id: string, params: object | null) =>

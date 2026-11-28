@@ -8,6 +8,9 @@ import {
   listDuplicates,
   listFindings,
   updateFinding,
+  changeFindingStatus,
+  fetchFinding,
+  listFindingHistory,
 } from "./api"
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -186,5 +189,55 @@ describe("findings api", () => {
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]))
     expect(url.pathname).toBe("/projects/p1/findings/duplicates")
     expect([...url.searchParams.keys()]).toEqual(["title"])
+  })
+
+  it("fetchFinding busca o achado pelo projeto e pelo id", async () => {
+    fetchMock.mockResolvedValueOnce(json(finding))
+
+    await expect(fetchFinding("p1", "f1")).resolves.toEqual(finding)
+
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]))
+    expect(url.pathname).toBe("/projects/p1/findings/f1")
+  })
+
+  it("changeFindingStatus faz PATCH na rota do status, só com o novo status", async () => {
+    mockWrite(json({ ...finding, status: "IN_PROGRESS" }))
+
+    await expect(
+      changeFindingStatus("p1", "f1", "IN_PROGRESS"),
+    ).resolves.toMatchObject({ status: "IN_PROGRESS" })
+    expect(writeCall()).toEqual({
+      path: "/projects/p1/findings/f1/status",
+      method: "PATCH",
+      csrf: "tok",
+      body: { status: "IN_PROGRESS" },
+    })
+  })
+
+  it("listFindingHistory usa a rota do histórico e manda a página", async () => {
+    const page = {
+      data: [
+        {
+          id: "h1",
+          findingId: "f1",
+          fromStatus: null,
+          toStatus: "OPEN",
+          changedById: "1",
+          createdAt: "2026-11-20T12:00:00.000Z",
+          changedBy: { id: "1", fullname: "Ana Ribeiro" },
+        },
+      ],
+      meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+    }
+    fetchMock.mockResolvedValueOnce(json(page))
+
+    await expect(
+      listFindingHistory("p1", "f1", { page: 1, pageSize: 10 }),
+    ).resolves.toEqual(page)
+
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]))
+    expect(url.pathname).toBe("/projects/p1/findings/f1/history")
+    expect(url.searchParams.get("page")).toBe("1")
+    expect(url.searchParams.get("pageSize")).toBe("10")
   })
 })

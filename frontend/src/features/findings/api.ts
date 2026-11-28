@@ -5,6 +5,7 @@ import type { FindingStatus, Severity } from "./labels"
 import type {
   CreatedFinding,
   Finding,
+  FindingHistoryEntry,
   FindingBody,
   PossibleDuplicate,
 } from "./types"
@@ -75,6 +76,44 @@ export function listDuplicates(
 ) {
   return api<{ data: PossibleDuplicate[] }>(
     `/projects/${projectId}/findings/duplicates`,
+    { query: params, signal },
+  )
+}
+
+export function fetchFinding(
+  projectId: string,
+  findingId: string,
+  signal?: AbortSignal,
+) {
+  return api<Finding>(`/projects/${projectId}/findings/${findingId}`, {
+    signal,
+  })
+}
+
+// O status tem rota própria: é ela que confere se a transição é permitida (se
+// não for, 409) e grava o histórico.
+export function changeFindingStatus(
+  projectId: string,
+  findingId: string,
+  status: FindingStatus,
+) {
+  return api<Finding>(`/projects/${projectId}/findings/${findingId}/status`, {
+    method: "PATCH",
+    body: { status },
+  })
+}
+
+export type ListHistoryParams = { page?: number; pageSize?: number }
+
+// Do mais antigo ao mais novo. A primeira linha é a criação do achado.
+export function listFindingHistory(
+  projectId: string,
+  findingId: string,
+  params: ListHistoryParams,
+  signal?: AbortSignal,
+) {
+  return api<Paginated<FindingHistoryEntry>>(
+    `/projects/${projectId}/findings/${findingId}/history`,
     { query: params, signal },
   )
 }

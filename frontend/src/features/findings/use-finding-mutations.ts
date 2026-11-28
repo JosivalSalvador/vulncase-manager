@@ -4,13 +4,20 @@ import {
   type QueryClient,
 } from "@tanstack/react-query"
 
+import { ApiError } from "@/lib/api-error"
 import { queryKeys } from "@/lib/query-keys"
 
-import { createFinding, deleteFinding, updateFinding } from "./api"
+import {
+  changeFindingStatus,
+  createFinding,
+  deleteFinding,
+  updateFinding,
+} from "./api"
+import type { FindingStatus } from "./labels"
 import type { FindingBody } from "./types"
 
-// Criar, editar e excluir mudam as listas de achados, os números do projeto
-// (painel e resumo) e o dashboard geral.
+// Criar, editar, mudar o status e excluir mudam as listas de achados, os
+// números do projeto (painel e resumo) e o dashboard geral.
 function refreshFindings(queryClient: QueryClient, projectId: string) {
   return Promise.all([
     queryClient.invalidateQueries({
@@ -48,5 +55,23 @@ export function useDeleteFinding(projectId: string) {
   return useMutation({
     mutationFn: (id: string) => deleteFinding(projectId, id),
     onSuccess: () => refreshFindings(queryClient, projectId),
+  })
+}
+
+export function useChangeFindingStatus(projectId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: FindingStatus }) =>
+      changeFindingStatus(projectId, id, status),
+    onSuccess: () => refreshFindings(queryClient, projectId),
+    // 409: a transição não vale mais (alguém mudou o status antes). Busca o
+    // achado de novo para a tela mostrar o status de agora.
+    onError: (error) =>
+      error instanceof ApiError && error.status === 409
+        ? queryClient.invalidateQueries({
+            queryKey: queryKeys.projectFindings(projectId),
+          })
+        : undefined,
   })
 }
