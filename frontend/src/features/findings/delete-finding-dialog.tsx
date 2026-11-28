@@ -16,12 +16,15 @@ type DeleteFindingDialogProps = {
   projectId: string
   finding: Finding
   onClose: () => void
+  // Só quando o achado foi mesmo excluído (cancelar não chama).
+  onDeleted?: () => void
 }
 
 export function DeleteFindingDialog({
   projectId,
   finding,
   onClose,
+  onDeleted,
 }: DeleteFindingDialogProps) {
   const remove = useDeleteFinding(projectId)
 
@@ -54,7 +57,14 @@ export function DeleteFindingDialog({
           <Button
             variant="destructive"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(finding.id, { onSuccess: onClose })}
+            onClick={() =>
+              remove.mutate(finding.id, {
+                onSuccess: () => {
+                  onDeleted?.()
+                  onClose()
+                },
+              })
+            }
           >
             {remove.isPending ? "Excluindo…" : "Excluir"}
           </Button>

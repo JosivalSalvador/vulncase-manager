@@ -7,6 +7,7 @@ import { DashboardPage } from "@/pages/dashboard-page"
 import { ProjectsPage } from "@/pages/projects-page"
 import { ProjectPage } from "@/pages/project-page"
 import { ProjectAssetsPage } from "@/pages/project-assets-page"
+import { ProjectFindingPage } from "@/pages/project-finding-page"
 import { ProjectFindingsPage } from "@/pages/project-findings-page"
 import { ProjectMembersPage } from "@/pages/project-members-page"
 import { AdminUsersPage } from "@/pages/placeholders"
@@ -34,6 +35,10 @@ export const routes: RouteObject[] = [
           {
             path: "/projects/:projectId/findings",
             element: <ProjectFindingsPage />,
+          },
+          {
+            path: "/projects/:projectId/findings/:findingId",
+            element: <ProjectFindingPage />,
           },
           {
             path: "/projects/:projectId/assets",

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { Link } from "react-router"
 
 import { SeverityBadge, StatusBadge } from "./badges"
 import { formatDueDate, isOverdue } from "./due-date"
@@ -49,7 +50,12 @@ export function FindingListTable({
           {findings.map((finding) => (
             <tr key={finding.id} className="border-b last:border-0">
               <th scope="row" className="p-3 text-left font-medium">
-                {finding.title}
+                <Link
+                  to={`/projects/${finding.projectId}/findings/${finding.id}`}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {finding.title}
+                </Link>
               </th>
               <td className="p-3">
                 <SeverityBadge severity={finding.severity} />

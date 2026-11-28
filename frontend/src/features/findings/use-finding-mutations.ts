@@ -18,10 +18,18 @@ import type { FindingBody } from "./types"
 
 // Criar, editar, mudar o status e excluir mudam as listas de achados, os
 // números do projeto (painel e resumo) e o dashboard geral.
-function refreshFindings(queryClient: QueryClient, projectId: string) {
+function refreshFindings(
+  queryClient: QueryClient,
+  projectId: string,
+  deletedId?: string,
+) {
   return Promise.all([
     queryClient.invalidateQueries({
       queryKey: queryKeys.projectFindings(projectId),
+      // Achado excluído: o detalhe e o histórico dele não são buscados de novo,
+      // porque dariam 404 com a página ainda aberta. O id é o 5º item da chave.
+      predicate: (query) =>
+        deletedId === undefined || query.queryKey[4] !== deletedId,
     }),
     queryClient.invalidateQueries({
       queryKey: queryKeys.projectNumbers(projectId),
@@ -54,7 +62,7 @@ export function useDeleteFinding(projectId: string) {
 
   return useMutation({
     mutationFn: (id: string) => deleteFinding(projectId, id),
-    onSuccess: () => refreshFindings(queryClient, projectId),
+    onSuccess: (_data, id) => refreshFindings(queryClient, projectId, id),
   })
 }
 
