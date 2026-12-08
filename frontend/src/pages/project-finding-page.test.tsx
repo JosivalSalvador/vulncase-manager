@@ -234,6 +234,18 @@ describe("ações no detalhe", () => {
     expect(
       screen.queryByRole("button", { name: "Excluir" }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Mudar status" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("analista vê o controle para mudar o status", async () => {
+    setup()
+    renderAt(detailPath)
+
+    expect(
+      await screen.findByRole("button", { name: "Mudar status" }),
+    ).toBeVisible()
   })
 
   it("analista que não registrou nem é dono só edita", async () => {
