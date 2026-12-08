@@ -9,6 +9,7 @@ import { SeverityBadge, StatusBadge } from "@/features/findings/badges"
 import { DeleteFindingDialog } from "@/features/findings/delete-finding-dialog"
 import { FindingDetails } from "@/features/findings/finding-details"
 import { FindingFormSheet } from "@/features/findings/finding-form-sheet"
+import { FindingHistory } from "@/features/findings/finding-history"
 import { FindingStatusControl } from "@/features/findings/finding-status-control"
 import {
   canDeleteFinding,
@@ -112,6 +113,12 @@ export function ProjectFindingPage() {
       )}
 
       <FindingDetails finding={current} owaspNames={owaspNames} />
+
+      <FindingHistory
+        key={current.id}
+        projectId={projectId}
+        findingId={current.id}
+      />
 
       {editing && (
         <FindingFormSheet

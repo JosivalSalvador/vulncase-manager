@@ -63,6 +63,29 @@ const bare = {
   assignee: null,
 }
 
+// Datas diferentes das do achado e selos longe de "Em correção" e "Corrigido":
+// os testes do detalhe procuram esses textos um a um.
+const historyPage = pageOf([
+  {
+    id: "h1",
+    findingId: "f1",
+    fromStatus: null,
+    toStatus: "OPEN",
+    changedById: "1",
+    createdAt: "2026-11-21T12:00:00.000Z",
+    changedBy: { id: "1", fullname: "Ana Ribeiro" },
+  },
+  {
+    id: "h2",
+    findingId: "f1",
+    fromStatus: "OPEN",
+    toStatus: "ACCEPTED_RISK",
+    changedById: "2",
+    createdAt: "2026-11-23T12:00:00.000Z",
+    changedBy: { id: "2", fullname: "Bruno Tavares" },
+  },
+])
+
 // Quem está logado é sempre o usuário "1", que registrou o achado.
 function setup({
   role = "ANALYST",
@@ -79,6 +102,7 @@ function setup({
     "/auth/me": { id: "1", email: "a@a.com", fullname: "Ana", role },
     "/projects/p1": { id: "p1", name: "Portal do Aluno", ownerId },
     "/projects/p1/findings/f1": shown,
+    "/projects/p1/findings/f1/history": historyPage,
     "/projects/p1/findings": pageOf([finding]),
     "/projects/p1/assets": pageOf([{ id: "a1", name: "Portal web" }]),
     "/projects/p1/members": pageOf([
@@ -174,6 +198,18 @@ describe("detalhe do achado", () => {
     expect(screen.getByText("CVE-2024-12345")).toBeVisible()
     expect(screen.getByText(/20\/11\/2026/)).toBeVisible()
     expect(screen.getByText(/22\/11\/2026/)).toBeVisible()
+  })
+
+  it("mostra o histórico de status, do mais antigo ao mais novo", async () => {
+    setup()
+    renderAt(detailPath)
+
+    const region = await screen.findByRole("region", { name: "Histórico" })
+    const items = await within(region).findAllByRole("listitem")
+
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent("por Ana Ribeiro")
+    expect(items[1]).toHaveTextContent("por Bruno Tavares")
   })
 
   it("diz o que está vazio, em vez de deixar o campo em branco", async () => {
