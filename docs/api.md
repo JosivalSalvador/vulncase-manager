@@ -1,18 +1,18 @@
 # API
 
-> Estado em 21/11/2026 (commit `932cbcb`). Este documento é um retrato do momento e vai mudar conforme o projeto avançar. A lista foi levantada a partir do código, então confirme com o código se algo parecer diferente.
+A API responde sempre em JSON, exceto nos downloads (relatório e evidências). No desenvolvimento ela roda em `http://localhost:3333`. Em produção, fica no subdomínio da API em `josivalsalvador.dev`, sempre por HTTPS.
 
-A API roda por padrão em `http://localhost:3333` e responde sempre em JSON, exceto no download de evidências.
+A lista foi levantada a partir do código. Se algo parecer diferente, vale o código.
 
 ## Como usar
 
 ### Autenticação e CSRF
 
-A autenticação é por sessão, com um cookie (`sid`). Em todas as chamadas o cliente precisa enviar os cookies (no `fetch`, `credentials: "include"`).
+A autenticação é por sessão, com um cookie (`sid`). Em todas as chamadas o cliente precisa enviar os cookies (no `fetch`, `credentials: "include"`). No navegador, só a origem do front (`CORS_ORIGIN`) consegue ler as respostas.
 
 Qualquer requisição que não seja `GET` (inclusive `POST /auth/login` e `POST /auth/register`) exige um token CSRF:
 
-1. Chame `GET /csrf-token`. A resposta é `{ "csrfToken": "..." }` e a API também grava um cookie de CSRF.
+1. Chame `GET /csrf-token`. A resposta é `{ "csrfToken": "..." }`, e a API também grava um cookie de CSRF.
 2. Envie esse token no cabeçalho `x-csrf-token` em cada `POST`, `PATCH` e `DELETE`.
 3. O token é amarrado ao usuário da sessão, então **peça um token novo depois do login e depois do logout**. Um token pedido antes de logar deixa de valer.
 
@@ -26,6 +26,7 @@ Sem o token, a resposta é 403 com "Token CSRF inválido ou ausente".
 | Membro | Usuário que participa do projeto (o administrador conta como membro de todos) |
 | Escrita | Papel `ADMIN` ou `ANALYST`. O papel `VIEWER` só lê |
 | Dono | Quem criou o projeto |
+| Administrador | Papel `ADMIN` |
 
 Quem não é membro de um projeto recebe 404, como se o projeto não existisse.
 
@@ -58,15 +59,20 @@ Quem não é membro de um projeto recebe 404, como se o projeto não existisse.
 | 409 | Conflito (e-mail já cadastrado, transição de status inválida, limite de evidências, entre outros) |
 | 413 | Arquivo ou corpo da requisição grande demais |
 | 415 | Tipo de arquivo não permitido |
+| 422 | Projeto grande demais para gerar relatório ou resumo |
 | 429 | Muitas tentativas de login ou cadastro |
 | 500 | Erro interno |
+| 503 | API sem acesso ao banco ou ao Redis (só no `/ready`) |
 
 ## Geral
 
 | Rota | Quem pode | O que faz |
 | --- | --- | --- |
-| `GET /health` | Qualquer um | Responde `{ "status": "ok" }` |
+| `GET /health` | Qualquer um | Responde `{ "status": "ok" }` se o processo está de pé, sem consultar nada |
+| `GET /ready` | Qualquer um | Confere o MySQL e o Redis. Responde 200 se os dois respondem e 503 se algum falha |
 | `GET /csrf-token` | Qualquer um | Entrega o token CSRF |
+
+O `/ready` é o endereço usado pelo healthcheck do container e pelo Render.
 
 ## Autenticação (`/auth`)
 
@@ -77,10 +83,24 @@ Quem não é membro de um projeto recebe 404, como se o projeto não existisse.
 | `POST /auth/logout` | Qualquer um | Encerra a sessão. Devolve 204 |
 | `GET /auth/me` | Logado | Devolve o usuário da sessão |
 
-- **Cadastro:** corpo com `fullname` (2 a 100 caracteres), `email` e `password` (8 a 72 caracteres). Toda conta nova começa como `ANALYST`.
-- **Login:** corpo com `email` e `password`.
+- **Cadastro:** corpo com `fullname` (2 a 100 caracteres), `email` e `password` (no mínimo 8 caracteres e no máximo **72 bytes**). O limite é em bytes porque o bcrypt só considera os primeiros 72 bytes, e acentos e emojis ocupam mais de um. Toda conta nova começa como `ANALYST`.
+- **Login:** corpo com `email` e `password` (até 72 caracteres). Toda senha aceita no cadastro cabe nesse limite.
+- O e-mail é normalizado (sem espaços nas pontas e em minúsculas) nos dois.
 - O usuário devolvido tem `id`, `email`, `fullname` e `role`.
-- Cadastro e login têm limite de tentativas (429).
+- **Limite de tentativas:** 10 logins com falha a cada 15 minutos e 10 cadastros por hora, por IP. Logins bem-sucedidos não contam. Os contadores ficam no Redis. Passou do limite, a resposta é 429.
+- O cadastro responde 409 quando o e-mail já existe. É uma decisão consciente, explicada em [`revisao-owasp.md`](revisao-owasp.md).
+
+## Usuários (`/users`)
+
+| Rota | Quem pode | O que faz |
+| --- | --- | --- |
+| `GET /users` | Administrador | Lista os usuários, em ordem de nome. Filtros: `search` (nome ou e-mail) e `role` |
+| `PATCH /users/:userId/role` | Administrador | Muda o papel de um usuário |
+
+- Cada usuário da lista traz `id`, `fullname`, `email`, `role` e `createdAt`. O hash da senha nunca sai da API.
+- Corpo da mudança de papel: `{ "role": "VIEWER" }`, com `ADMIN`, `ANALYST` ou `VIEWER`.
+- Ninguém muda o próprio papel (409). Usuário inexistente dá 404.
+- A mudança vale na próxima requisição do usuário, porque a API recarrega o papel a cada requisição.
 
 ## Projetos (`/projects`)
 
@@ -90,7 +110,7 @@ Quem não é membro de um projeto recebe 404, como se o projeto não existisse.
 | `POST /projects` | Escrita | Cria um projeto. O criador vira dono e membro |
 | `GET /projects/:projectId` | Membro | Detalha o projeto |
 | `PATCH /projects/:projectId` | Membro com escrita | Edita nome e descrição |
-| `DELETE /projects/:projectId` | Dono ou administrador | Exclui o projeto, com ativos, achados e evidências |
+| `DELETE /projects/:projectId` | Dono ou administrador, com escrita | Exclui o projeto, com ativos, achados e evidências |
 
 Corpo de criação: `name` (3 a 120 caracteres) e `description` (opcional, até 2000). A edição aceita qualquer um dos dois campos.
 
@@ -110,7 +130,7 @@ Corpo: `name` (2 a 120), `type` (`WEB`, `MOBILE`, `NETWORK` ou `CODE`) e `identi
 
 | Rota | Quem pode | O que faz |
 | --- | --- | --- |
-| `GET /` | Membro | Lista os membros |
+| `GET /` | Membro | Lista os membros, com paginação |
 | `POST /` | Dono ou administrador | Adiciona um membro pelo e-mail |
 | `DELETE /:userId` | Dono ou administrador, ou o próprio membro | Remove o membro. O dono não pode ser removido |
 
@@ -124,11 +144,12 @@ Corpo: `name` (2 a 120), `type` (`WEB`, `MOBILE`, `NETWORK` ou `CODE`) e `identi
 | --- | --- | --- |
 | `GET /` | Membro | Lista os achados, com filtros |
 | `POST /` | Membro com escrita | Registra um achado. Ele nasce com status `OPEN` |
+| `GET /duplicates` | Membro | Procura possíveis duplicatas de um achado que ainda vai ser registrado |
 | `GET /:findingId` | Membro | Detalha o achado |
 | `PATCH /:findingId` | Membro com escrita | Edita o achado (não altera o status) |
-| `DELETE /:findingId` | Quem registrou, dono ou administrador | Exclui o achado, com evidências e histórico |
+| `DELETE /:findingId` | Quem registrou, dono ou administrador, com escrita | Exclui o achado, com evidências e histórico |
 | `PATCH /:findingId/status` | Membro com escrita | Muda o status, respeitando as transições permitidas |
-| `GET /:findingId/history` | Membro | Lista o histórico de status, do mais antigo ao mais novo |
+| `GET /:findingId/history` | Membro | Lista o histórico de status, do mais antigo ao mais novo, com paginação |
 
 **Filtros da listagem:** `severity`, `status`, `assigneeId`, `assetId`, `search` (no título), `overdue=true` (só os vencidos) e `staleDays=N` (só os abertos há mais de N dias, de 1 a 365). A ordem é da severidade mais grave para a menos grave e, dentro da mesma, os mais novos primeiro.
 
@@ -140,7 +161,7 @@ Corpo: `name` (2 a 120), `type` (`WEB`, `MOBILE`, `NETWORK` ou `CODE`) e `identi
   "description": "O campo de e-mail aceita aspas e altera a consulta.",
   "severity": "HIGH",
   "remediation": "Usar consultas parametrizadas.",
-  "owaspCategory": "A03:2021",
+  "owaspCategory": "A05:2025",
   "cwe": "CWE-89",
   "cve": null,
   "dueDate": "2026-12-31",
@@ -151,14 +172,37 @@ Corpo: `name` (2 a 120), `type` (`WEB`, `MOBILE`, `NETWORK` ou `CODE`) e `identi
 
 - Obrigatórios: `title` (3 a 200 caracteres), `description` (10 a 10000) e `severity`. Os demais são opcionais e podem ser `null`.
 - `severity`: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` ou `INFO`.
-- `owaspCategory` precisa existir no catálogo (consulte `GET /catalog/owasp`). `cwe` segue o formato `CWE-89` e `cve` o formato `CVE-2024-12345`.
+- `owaspCategory` precisa existir no catálogo (consulte `GET /catalog/owasp`), da edição 2021 ou 2025. `cwe` segue o formato `CWE-89` e `cve` o formato `CVE-2024-12345`. Os três aceitam minúsculas e são gravados em maiúsculas.
 - `dueDate` no formato `AAAA-MM-DD`.
 - `assetId` e `assigneeId` precisam pertencer ao mesmo projeto. O responsável tem de ser membro dele.
 - A edição aceita qualquer subconjunto desses campos, com pelo menos um.
+- Campos fora da lista, como `status` ou o autor, são descartados.
 
-**Mudança de status:** corpo `{ "status": "FIXED" }`. Os valores são `OPEN`, `IN_PROGRESS`, `FIXED`, `VERIFIED`, `ACCEPTED_RISK` e `FALSE_POSITIVE`. Uma transição não permitida (ou para o mesmo status) responde 409 listando as opções válidas. O mapa de transições está em [`arquitetura.md`](arquitetura.md).
+O achado devolvido traz também `asset`, `assignee` e `reporter` (com `id` e nome). A resposta da criação traz ainda `possibleDuplicates`, no formato descrito abaixo.
 
-O achado devolvido traz também `asset`, `assignee` e `reporter` (com `id` e nome). Cada item do histórico traz `fromStatus`, `toStatus`, `createdAt` e `changedBy`.
+**Possíveis duplicatas.** `GET /duplicates` recebe `title` (obrigatório) e, opcionalmente, `assetId`, `cwe` e `cve`, e compara com os achados **ainda abertos do mesmo ativo** (sem `assetId`, compara com os que não têm ativo). Responde `{ "data": [...] }` com até 5 itens, do mais provável ao menos provável. Cada item traz:
+
+```json
+{
+  "finding": {
+    "id": "...",
+    "title": "SQL Injection na tela de login",
+    "severity": "HIGH",
+    "status": "OPEN",
+    "cwe": "CWE-89",
+    "cve": null,
+    "createdAt": "2026-11-20T14:03:00.000Z"
+  },
+  "similarity": 0.67,
+  "reasons": ["Mesmo CWE", "Título parecido"]
+}
+```
+
+Os motivos possíveis são "Mesmo CVE", "Mesmo CWE" e "Título parecido". O aviso não bloqueia nada: o achado é criado do mesmo jeito. A regra está explicada em [`arquitetura.md`](arquitetura.md).
+
+**Mudança de status:** corpo `{ "status": "FIXED" }`. Os valores são `OPEN`, `IN_PROGRESS`, `FIXED`, `VERIFIED`, `ACCEPTED_RISK` e `FALSE_POSITIVE`. Uma transição não permitida (ou para o mesmo status) responde 409 listando as opções válidas. Se outra pessoa mudou o status entre a leitura e a gravação, a resposta também é 409. O mapa de transições está em [`arquitetura.md`](arquitetura.md).
+
+Cada item do histórico traz `fromStatus`, `toStatus`, `createdAt` e `changedBy`. O primeiro registro é a criação, com `fromStatus` nulo.
 
 ## Evidências (`/projects/:projectId/findings/:findingId/evidence`)
 
@@ -167,14 +211,14 @@ O achado devolvido traz também `asset`, `assignee` e `reporter` (com `id` e nom
 | `GET /` | Membro | Lista as evidências do achado |
 | `POST /` | Membro com escrita | Envia uma evidência |
 | `GET /:evidenceId/download` | Membro | Baixa o arquivo |
-| `DELETE /:evidenceId` | Quem enviou, dono ou administrador | Exclui a evidência e o arquivo |
+| `DELETE /:evidenceId` | Quem enviou, dono ou administrador, com escrita | Exclui a evidência e o arquivo |
 
 - O envio é `multipart/form-data`, com **um** arquivo no campo `file` e nenhum outro campo.
 - Limites: 5 MB por arquivo e 10 evidências por achado.
 - Tipos aceitos: PNG, JPEG, WEBP, GIF, PDF e texto puro. O tipo é detectado pelo conteúdo, não pela extensão.
 - Erros de envio: 400 (sem arquivo, arquivo vazio ou campo errado), 413 (maior que 5 MB), 415 (tipo não permitido) e 409 (limite de 10 atingido).
 - A listagem responde `{ "data": [...] }`, com `id`, `originalName`, `mimeType`, `size`, `createdAt` e `uploadedBy` em cada item.
-- O download sempre vem como anexo.
+- O download sempre vem como anexo, sem cache (`Cache-Control: private, no-store`).
 
 ## Estatísticas
 
@@ -189,7 +233,38 @@ Os dois aceitam `staleDays` (de 1 a 365, padrão 30), que define a partir de qua
 
 **Visão geral** devolve `totals` (`total`, `open`, `openCritical`, `overdue`, `stale`, `staleDays`, `bySeverity` e `byStatus`) e `projects`, uma lista com `id`, `name`, `total`, `open`, `openCritical` e `overdue` de cada projeto (até 100, por ordem de nome). Os totais consideram todos os projetos, mesmo se a lista cortar em 100.
 
-"Aberto" é o achado em `OPEN` ou `IN_PROGRESS`. "Vencido" é um achado aberto com prazo anterior a hoje (calculado em UTC).
+"Aberto" é o achado em `OPEN` ou `IN_PROGRESS`. "Vencido" é um achado aberto com prazo anterior a hoje, e "hoje" é o dia no fuso de `APP_TIMEZONE` (padrão `America/Manaus`).
+
+## Relatório e resumo
+
+| Rota | Quem pode | O que faz |
+| --- | --- | --- |
+| `GET /projects/:projectId/report` | Membro | Baixa o relatório do projeto |
+| `GET /projects/:projectId/summary` | Membro | Devolve o resumo automático do projeto |
+
+Os dois são só leitura, então o `VIEWER` também pode usar, e os dois aceitam `staleDays` (de 1 a 365, padrão 30). Um projeto com mais de 5000 achados recebe 422.
+
+**Relatório.** O parâmetro `format` escolhe `md` (Markdown, o padrão) ou `csv`. O arquivo vem como anexo, sem cache, com o nome `relatorio-<projeto>-<AAAA-MM-DD>.<md|csv>`. Ele traz os números do projeto e a lista dos achados, com os mesmos critérios de aberto, vencido e parado das estatísticas. O CSV neutraliza células que começam com `=`, `+`, `-` ou `@`, para não virarem fórmula na planilha, e o Markdown escapa o texto escrito pelos usuários.
+
+**Resumo.** Responde em JSON:
+
+```json
+{
+  "generatedOn": "2026-12-08",
+  "staleDays": 30,
+  "text": "Primeiro parágrafo.\n\nSegundo parágrafo.",
+  "numbers": {
+    "total": 12,
+    "open": 5,
+    "overdue": 1,
+    "stale": 2,
+    "bySeverity": { "CRITICAL": 1, "HIGH": 3, "MEDIUM": 4, "LOW": 3, "INFO": 1 },
+    "byStatus": { "OPEN": 3, "IN_PROGRESS": 2, "FIXED": 2, "VERIFIED": 3, "ACCEPTED_RISK": 1, "FALSE_POSITIVE": 1 }
+  }
+}
+```
+
+O `text` é montado por template, em parágrafos separados por uma linha em branco. Não há IA: o mesmo projeto gera sempre o mesmo texto. O `generatedOn` é o dia no fuso de `APP_TIMEZONE`.
 
 ## Catálogo (`/catalog`)
 
@@ -198,12 +273,14 @@ Os dois aceitam `staleDays` (de 1 a 365, padrão 30), que define a partir de qua
 | `GET /catalog/owasp` | Logado | Lista as categorias do OWASP Top 10. Filtro opcional `edition` (`2021` ou `2025`) |
 | `GET /catalog/cwe` | Logado | Lista os CWE. Filtro opcional `search`, por código (`89` ou `CWE-89`) ou por parte do nome |
 
-As duas respondem `{ "data": [...] }`. Cada categoria OWASP traz `code`, `edition`, `name` (oficial, em inglês) e `namePt` (tradução). Cada CWE traz `code` e `name`.
+As duas respondem `{ "data": [...] }`. Cada categoria OWASP traz `code`, `edition`, `name` (oficial, em inglês) e `namePt` (tradução). Cada CWE traz `code` e `name`. A lista de CWE é uma sugestão: o campo do achado aceita qualquer CWE no formato certo.
 
-## Ainda não existe
+## Fora do escopo
 
-- Exportação de relatório
-- Resumo automático dos achados
-- Deduplicação (em andamento)
-- Gerenciamento de usuários e papéis
-- Recuperação e troca de senha
+O protótipo não tem, de propósito:
+
+- recuperação e troca de senha;
+- exclusão de conta e edição do próprio perfil;
+- confirmação de e-mail no cadastro.
+
+Esses pontos e o impacto de cada um estão em [`seguranca.md`](seguranca.md).
