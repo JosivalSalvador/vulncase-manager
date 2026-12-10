@@ -156,6 +156,9 @@ model StatusHistory {
   changedById String         @db.Char(36)
   fromStatus  FindingStatus? // null = criação do achado
   toStatus    FindingStatus
+  // Por que a mudança foi feita. Obrigatória ao aceitar o risco, marcar falso
+  // positivo ou reabrir um achado fechado (findings.transitions.ts).
+  note        String?        @db.VarChar(1000)
   createdAt   DateTime       @default(now())
 
   finding   Finding @relation(fields: [findingId], references: [id], onDelete: Cascade)
