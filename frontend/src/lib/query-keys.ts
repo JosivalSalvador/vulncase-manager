@@ -31,6 +31,10 @@ export const queryKeys = {
     ["projects", "findings", id, "detail", findingId] as const,
   findingHistory: (id: string, findingId: string, params: object) =>
     ["projects", "findings", id, "history", findingId, params] as const,
+  // Evidências também: com o id do achado no 5º item, excluir o achado não
+  // busca de novo as evidências dele (dariam 404 com a página ainda aberta).
+  findingEvidence: (id: string, findingId: string) =>
+    ["projects", "findings", id, "evidence", findingId] as const,
   // Fica fora do prefixo dos achados: salvar não pode refazer esta consulta com
   // o formulário aberto, senão o achado novo apareceria como duplicata dele.
   findingDuplicates: (id: string, params: object | null) =>
