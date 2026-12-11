@@ -115,7 +115,10 @@ export function validateDemoData(
           fail(where, "o arquivamento precisa vir depois do último passo")
         }
         if (!archiveFindingSchema.safeParse({ reason }).success) {
-          fail(where, "o motivo do arquivamento precisa ter de 5 a 1000 caracteres")
+          fail(
+            where,
+            "o motivo do arquivamento precisa ter de 5 a 1000 caracteres",
+          )
         }
         assertCanWork(where, by, members)
       }
