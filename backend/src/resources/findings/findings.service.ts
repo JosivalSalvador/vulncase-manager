@@ -7,6 +7,7 @@ import { getSkip, toPaginated } from "../../utils/pagination.js"
 import type { PublicUser } from "../auth/auth.types.js"
 import { rankDuplicates } from "./findings.duplicates.js"
 import {
+  assertNoteGiven,
   assertTransitionAllowed,
   OPEN_STATUSES,
 } from "./findings.transitions.js"
@@ -283,6 +284,7 @@ export async function changeFindingStatusService(
   const to = input.status
 
   assertTransitionAllowed(from, to)
+  assertNoteGiven(from, to, input.note)
 
   // Muda o status e grava o histórico juntos: ou os dois acontecem, ou nenhum.
   await prisma.$transaction(async (tx) => {
@@ -305,6 +307,7 @@ export async function changeFindingStatusService(
         changedById: user.id,
         fromStatus: from,
         toStatus: to,
+        note: input.note ?? null,
       },
     })
   })

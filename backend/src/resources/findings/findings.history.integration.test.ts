@@ -66,8 +66,10 @@ async function walk(
   statuses: FindingStatus[],
 ): Promise<void> {
   for (const status of statuses) {
+    // Algumas mudanças exigem justificativa; nas outras ela é opcional.
     const response: ApiResponse = await changeStatus(client, findingId, {
       status,
+      note: `Justificativa para ${status}.`,
     })
     if (response.status !== 200) {
       throw new Error(
@@ -82,6 +84,7 @@ interface HistoryItem {
   fromStatus: FindingStatus | null
   toStatus: FindingStatus
   changedBy: Record<string, unknown>
+  note: string | null
 }
 
 async function readHistory(
@@ -175,6 +178,23 @@ describe("histórico de status", (): void => {
     const last = await readHistory(alice, findingId, "?pageSize=2&page=3")
     expect(last.items).toHaveLength(1)
     expect(last.items[0]?.toStatus).toBe("OPEN")
+  })
+
+  it("devolve a justificativa de cada mudança (null quando não houve)", async (): Promise<void> => {
+    const findingId: string = await createFinding(alice, projectId, {
+      title: "Achado com justificativa",
+    })
+    const response: ApiResponse = await changeStatus(alice, findingId, {
+      status: "FALSE_POSITIVE",
+      note: "O proxy reverso já bloqueia esse caminho.",
+    })
+    expect(response.status).toBe(200)
+
+    const { items } = await readHistory(alice, findingId)
+    expect(items.map((item: HistoryItem): string | null => item.note)).toEqual([
+      null,
+      "O proxy reverso já bloqueia esse caminho.",
+    ])
   })
 
   it("não grava nada quando a mudança é recusada", async (): Promise<void> => {

@@ -35,6 +35,9 @@ interface NewFinding {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // Caminho do OPEN até cada status, respeitando as transições permitidas.
+// Algumas mudanças exigem justificativa; nas outras ela é opcional.
+const TEST_NOTE = "Justificativa usada nos testes."
+
 const PATH_FROM_OPEN: Record<FindingStatus, FindingStatus[]> = {
   OPEN: [],
   IN_PROGRESS: ["IN_PROGRESS"],
@@ -223,7 +226,7 @@ async function addFinding(
     const changed: ApiResponse = await client.request(
       "PATCH",
       `/projects/${project}/findings/${findingId}/status`,
-      { body: { status }, csrf: true },
+      { body: { status, note: TEST_NOTE }, csrf: true },
     )
     if (changed.status !== 200) {
       throw new Error(
