@@ -8,12 +8,13 @@ import type { Project } from "@/features/projects/types"
 
 import { evidenceDownloadUrl } from "./api"
 import { DeleteEvidenceDialog } from "./delete-evidence-dialog"
+import { EvidenceUpload } from "./evidence-upload"
 import {
   evidenceTypeLabel,
   formatFileSize,
   MAX_EVIDENCE_PER_FINDING,
 } from "./labels"
-import { canDeleteEvidence } from "./permissions"
+import { canDeleteEvidence, canUploadEvidence } from "./permissions"
 import type { Evidence } from "./types"
 import { useEvidence } from "./use-evidence"
 
@@ -97,20 +98,31 @@ export function EvidenceList({
   const headingId = useId()
   const evidence = useEvidence(projectId, findingId)
   const [deleting, setDeleting] = useState<Evidence | null>(null)
+  const canUpload = user ? canUploadEvidence(user) : false
 
   return (
     <section
       aria-labelledby={headingId}
       className="space-y-2 rounded-xl border bg-card p-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={headingId} className="font-medium">
-          Evidências
-        </h2>
-        {evidence.data && (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {evidence.data.length} de {MAX_EVIDENCE_PER_FINDING}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h2 id={headingId} className="font-medium">
+            Evidências
+          </h2>
+          {evidence.data && (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {evidence.data.length} de {MAX_EVIDENCE_PER_FINDING}
+            </p>
+          )}
+        </div>
+        {/* Só com a lista carregada: o botão depende de quantas já existem. */}
+        {canUpload && evidence.data && (
+          <EvidenceUpload
+            projectId={projectId}
+            findingId={findingId}
+            full={evidence.data.length >= MAX_EVIDENCE_PER_FINDING}
+          />
         )}
       </div>
 
