@@ -45,35 +45,47 @@ export async function getProjectStatsService(
   const open = { ...where, status: { in: OPEN_STATUSES } }
 
   // Tudo na mesma transação, para os números serem de um mesmo instante.
-  const [bySeverity, byStatus, openBySeverity, byOwasp, overdue, stale] =
-    await prisma.$transaction([
-      prisma.finding.groupBy({
-        by: ["severity"],
-        where,
-        _count: { _all: true },
-      }),
-      prisma.finding.groupBy({
-        by: ["status"],
-        where,
-        _count: { _all: true },
-      }),
-      prisma.finding.groupBy({
-        by: ["severity"],
-        where: open,
-        _count: { _all: true },
-      }),
-      prisma.finding.groupBy({
-        by: ["owaspCategory"],
-        where: { ...where, owaspCategory: { not: null } },
-        _count: { _all: true },
-      }),
-      prisma.finding.count({
-        where: { ...open, dueDate: { lt: startOfToday() } },
-      }),
-      prisma.finding.count({
-        where: { ...open, createdAt: { lt: daysAgo(staleDays) } },
-      }),
-    ])
+  const [
+    bySeverity,
+    byStatus,
+    openBySeverity,
+    byOwasp,
+    openByOwasp,
+    overdue,
+    stale,
+  ] = await prisma.$transaction([
+    prisma.finding.groupBy({
+      by: ["severity"],
+      where,
+      _count: { _all: true },
+    }),
+    prisma.finding.groupBy({
+      by: ["status"],
+      where,
+      _count: { _all: true },
+    }),
+    prisma.finding.groupBy({
+      by: ["severity"],
+      where: open,
+      _count: { _all: true },
+    }),
+    prisma.finding.groupBy({
+      by: ["owaspCategory"],
+      where: { ...where, owaspCategory: { not: null } },
+      _count: { _all: true },
+    }),
+    prisma.finding.groupBy({
+      by: ["owaspCategory"],
+      where: { ...open, owaspCategory: { not: null } },
+      _count: { _all: true },
+    }),
+    prisma.finding.count({
+      where: { ...open, dueDate: { lt: startOfToday() } },
+    }),
+    prisma.finding.count({
+      where: { ...open, createdAt: { lt: daysAgo(staleDays) } },
+    }),
+  ])
 
   const severityCounts = (rows: typeof bySeverity) =>
     toCounts(
@@ -81,13 +93,15 @@ export async function getProjectStatsService(
       rows.map((row) => ({ key: row.severity, count: row._count._all })),
     )
 
-  const owasp = byOwasp
-    .flatMap((row) =>
-      row.owaspCategory === null
-        ? []
-        : [{ category: row.owaspCategory, count: row._count._all }],
-    )
-    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
+  // Da categoria mais frequente para a menos; no empate, a ordem do código.
+  const owaspCounts = (rows: typeof byOwasp) =>
+    rows
+      .flatMap((row) =>
+        row.owaspCategory === null
+          ? []
+          : [{ category: row.owaspCategory, count: row._count._all }],
+      )
+      .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
 
   return {
     total: sum(bySeverity.map((row) => row._count._all)),
@@ -101,7 +115,9 @@ export async function getProjectStatsService(
       statuses,
       byStatus.map((row) => ({ key: row.status, count: row._count._all })),
     ),
-    byOwasp: owasp,
+    byOwasp: owaspCounts(byOwasp),
+    // Só os pendentes (OPEN e IN_PROGRESS), para o mesmo recorte do resto.
+    openByOwasp: owaspCounts(openByOwasp),
   }
 }
 
@@ -123,9 +139,11 @@ export async function getOverallStatsService(
     openByProject,
     openCriticalByProject,
     overdueByProject,
+    staleByProject,
+    fixedByProject,
     bySeverity,
+    openBySeverity,
     byStatus,
-    stale,
   ] = await prisma.$transaction([
     // A tabela do dashboard mostra até 100 projetos; a lista completa fica
     // em GET /projects. Os totais abaixo consideram TODOS os projetos.
@@ -156,17 +174,30 @@ export async function getOverallStatsService(
       _count: { _all: true },
     }),
     prisma.finding.groupBy({
+      by: ["projectId"],
+      where: { ...open, createdAt: { lt: daysAgo(staleDays) } },
+      _count: { _all: true },
+    }),
+    // Corrigidos que ainda esperam alguém verificar a correção.
+    prisma.finding.groupBy({
+      by: ["projectId"],
+      where: { ...scope, status: "FIXED" },
+      _count: { _all: true },
+    }),
+    prisma.finding.groupBy({
       by: ["severity"],
       where: scope,
+      _count: { _all: true },
+    }),
+    prisma.finding.groupBy({
+      by: ["severity"],
+      where: open,
       _count: { _all: true },
     }),
     prisma.finding.groupBy({
       by: ["status"],
       where: scope,
       _count: { _all: true },
-    }),
-    prisma.finding.count({
-      where: { ...open, createdAt: { lt: daysAgo(staleDays) } },
     }),
   ])
 
@@ -177,6 +208,13 @@ export async function getOverallStatsService(
   const openCount = byProjectId(openByProject)
   const openCritical = byProjectId(openCriticalByProject)
   const overdue = byProjectId(overdueByProject)
+  const stale = byProjectId(staleByProject)
+  const awaitingVerification = byProjectId(fixedByProject)
+  const severityCounts = (rows: typeof bySeverity) =>
+    toCounts(
+      severities,
+      rows.map((row) => ({ key: row.severity, count: row._count._all })),
+    )
 
   return {
     totals: {
@@ -184,15 +222,10 @@ export async function getOverallStatsService(
       open: sum([...openCount.values()]),
       openCritical: sum([...openCritical.values()]),
       overdue: sum([...overdue.values()]),
-      stale,
+      stale: sum([...stale.values()]),
       staleDays,
-      bySeverity: toCounts(
-        severities,
-        bySeverity.map((row) => ({
-          key: row.severity,
-          count: row._count._all,
-        })),
-      ),
+      bySeverity: severityCounts(bySeverity),
+      openBySeverity: severityCounts(openBySeverity),
       byStatus: toCounts(
         statuses,
         byStatus.map((row) => ({ key: row.status, count: row._count._all })),
@@ -205,6 +238,8 @@ export async function getOverallStatsService(
       open: openCount.get(project.id) ?? 0,
       openCritical: openCritical.get(project.id) ?? 0,
       overdue: overdue.get(project.id) ?? 0,
+      stale: stale.get(project.id) ?? 0,
+      awaitingVerification: awaitingVerification.get(project.id) ?? 0,
     })),
   }
 }

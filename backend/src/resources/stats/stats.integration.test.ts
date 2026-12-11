@@ -119,6 +119,15 @@ const PROJECT_BY_STATUS = {
   FALSE_POSITIVE: 0,
 }
 
+// Só os pendentes (OPEN e IN_PROGRESS): o 1, o 2, o 3 e o 5.
+const PROJECT_OPEN_BY_SEVERITY = {
+  CRITICAL: 2,
+  HIGH: 1,
+  MEDIUM: 1,
+  LOW: 0,
+  INFO: 0,
+}
+
 const NO_SEVERITIES = {
   CRITICAL: 0,
   HIGH: 0,
@@ -275,13 +284,7 @@ describe("números de um projeto", (): void => {
     const stats = await getBody(alice, statsPath(projectId))
 
     expect(stats["open"]).toBe(4)
-    expect(stats["openBySeverity"]).toEqual({
-      CRITICAL: 2,
-      HIGH: 1,
-      MEDIUM: 1,
-      LOW: 0,
-      INFO: 0,
-    })
+    expect(stats["openBySeverity"]).toEqual(PROJECT_OPEN_BY_SEVERITY)
   })
 
   it("vencido é prazo antes de hoje: o de hoje não vence e achado fechado nunca vence", async (): Promise<void> => {
@@ -311,6 +314,11 @@ describe("números de um projeto", (): void => {
       { category: "A03:2021", count: 3 },
       { category: "A01:2021", count: 2 },
     ])
+    // Só os pendentes: o 1, o 2, o 3 e o 5 (o XSS já foi corrigido).
+    expect(stats["openByOwasp"]).toEqual([
+      { category: "A01:2021", count: 2 },
+      { category: "A03:2021", count: 2 },
+    ])
   })
 
   it("um projeto sem achados devolve tudo zerado", async (): Promise<void> => {
@@ -326,6 +334,7 @@ describe("números de um projeto", (): void => {
       openBySeverity: NO_SEVERITIES,
       byStatus: NO_STATUSES,
       byOwasp: [],
+      openByOwasp: [],
     })
   })
 
@@ -342,6 +351,7 @@ describe("números de um projeto", (): void => {
       openBySeverity: { ...NO_SEVERITIES, HIGH: 1 },
       byStatus: { ...NO_STATUSES, OPEN: 1 },
       byOwasp: [],
+      openByOwasp: [],
     })
   })
 
@@ -380,6 +390,56 @@ describe("números iguais aos da lista de achados filtrada", (): void => {
     expect(Number(totalOf(open)) + Number(totalOf(inProgress))).toBe(
       stats["open"],
     )
+
+    // Os pendentes numa consulta só, como o painel abre a lista.
+    const pending = await getBody(alice, `${base}?status=OPEN,IN_PROGRESS`)
+    expect(totalOf(pending)).toBe(stats["open"])
+  })
+
+  it("críticos pendentes e categoria OWASP batem com os números do painel", async (): Promise<void> => {
+    const stats = await getBody(alice, statsPath(projectId))
+    const base = `/projects/${projectId}/findings`
+
+    const critical = await getBody(
+      alice,
+      `${base}?severity=CRITICAL&status=OPEN,IN_PROGRESS`,
+    )
+    expect(totalOf(critical)).toBe(
+      (stats["openBySeverity"] as Record<string, number>)["CRITICAL"],
+    )
+
+    for (const entry of stats["byOwasp"] as Array<{
+      category: string
+      count: number
+    }>) {
+      const list = await getBody(
+        alice,
+        `${base}?owaspCategory=${entry.category}`,
+      )
+      expect(totalOf(list), entry.category).toBe(entry.count)
+    }
+
+    // Encerrados: verificado, risco aceito e falso positivo (aqui, só 1).
+    const closed = await getBody(
+      alice,
+      `${base}?status=VERIFIED,ACCEPTED_RISK,FALSE_POSITIVE`,
+    )
+    expect(totalOf(closed)).toBe(1)
+  })
+
+  it("recusa status ou categoria OWASP desconhecidos", async (): Promise<void> => {
+    const base = `/projects/${projectId}/findings`
+    for (const query of [
+      "status=OPEN,ABC",
+      "status=",
+      "owaspCategory=Z99:2021",
+    ]) {
+      const response: ApiResponse = await alice.request(
+        "GET",
+        `${base}?${query}`,
+      )
+      expect(response.status, query).toBe(400)
+    }
   })
 })
 
@@ -397,6 +457,7 @@ describe("visão geral (GET /stats)", (): void => {
         stale: 1,
         staleDays: 30,
         bySeverity: PROJECT_BY_SEVERITY,
+        openBySeverity: PROJECT_OPEN_BY_SEVERITY,
         byStatus: PROJECT_BY_STATUS,
       },
       projects: [
@@ -407,6 +468,8 @@ describe("visão geral (GET /stats)", (): void => {
           open: 4,
           openCritical: 2,
           overdue: 2,
+          stale: 1,
+          awaitingVerification: 1,
         },
         {
           id: emptyProjectId,
@@ -415,6 +478,8 @@ describe("visão geral (GET /stats)", (): void => {
           open: 0,
           openCritical: 0,
           overdue: 0,
+          stale: 0,
+          awaitingVerification: 0,
         },
       ],
     })
@@ -432,6 +497,7 @@ describe("visão geral (GET /stats)", (): void => {
         stale: 1,
         staleDays: 30,
         bySeverity: { ...PROJECT_BY_SEVERITY, HIGH: 3 },
+        openBySeverity: { ...PROJECT_OPEN_BY_SEVERITY, HIGH: 2 },
         byStatus: { ...PROJECT_BY_STATUS, OPEN: 4 },
       },
       projects: [
@@ -442,6 +508,8 @@ describe("visão geral (GET /stats)", (): void => {
           open: 4,
           openCritical: 2,
           overdue: 2,
+          stale: 1,
+          awaitingVerification: 1,
         },
         {
           id: carolProjectId,
@@ -450,6 +518,8 @@ describe("visão geral (GET /stats)", (): void => {
           open: 1,
           openCritical: 0,
           overdue: 1,
+          stale: 0,
+          awaitingVerification: 0,
         },
       ],
     })
