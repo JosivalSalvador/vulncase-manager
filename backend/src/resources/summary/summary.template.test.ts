@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import type { ReportFinding } from "../reports/reports.types.js"
 import {
+  buildHighlights,
   joinList,
   pickPriorities,
+  toPriorityList,
   toSummaryText,
   topOwasp,
 } from "./summary.template.js"
@@ -233,5 +235,124 @@ describe("toSummaryText", (): void => {
     expect(lines).toContain("1. Alta: Falha # Aprovado pela diretoria")
     expect(lines.every((line) => line.length < 100)).toBe(true)
     expect(text).toContain(`${"a".repeat(79)}…`)
+  })
+})
+
+describe("toPriorityList", (): void => {
+  it("usa a mesma ordem do texto e traz as condições e o responsável", (): void => {
+    const list = toPriorityList([
+      finding({ id: "low", severity: "LOW" }),
+      finding({
+        id: "crit",
+        severity: "CRITICAL",
+        status: "IN_PROGRESS",
+        overdue: true,
+        stale: true,
+        dueDate: new Date("2026-10-01T00:00:00.000Z"),
+        assigneeName: "Ana Souza",
+      }),
+    ])
+
+    expect(list).toEqual([
+      {
+        id: "crit",
+        title: "XSS refletido na busca",
+        severity: "CRITICAL",
+        status: "IN_PROGRESS",
+        overdue: true,
+        stale: true,
+        dueDate: "2026-10-01",
+        assigneeName: "Ana Souza",
+      },
+      {
+        id: "low",
+        title: "XSS refletido na busca",
+        severity: "LOW",
+        status: "OPEN",
+        overdue: false,
+        stale: false,
+        dueDate: null,
+        assigneeName: null,
+      },
+    ])
+  })
+
+  it("mostra até 5 achados, e nenhum fechado", (): void => {
+    const list = toPriorityList([
+      ...Array.from({ length: 7 }, (_, index) => finding({ id: `a${index}` })),
+      finding({ id: "fixed", status: "FIXED", open: false }),
+    ])
+
+    expect(list).toHaveLength(5)
+    expect(list.some((item) => item.id === "fixed")).toBe(false)
+  })
+})
+
+describe("buildHighlights", (): void => {
+  it("quando todos os pendentes são graves, diz isso em vez de 'N de N'", (): void => {
+    const [first] = buildHighlights(
+      [finding({ severity: "HIGH", assigneeName: "Ana Souza" })],
+      30,
+    )
+    expect(first?.text).toBe(
+      "O único pendente é de severidade crítica ou alta.",
+    )
+
+    const [second] = buildHighlights(
+      [
+        finding({ severity: "HIGH", assigneeName: "Ana Souza" }),
+        finding({ severity: "CRITICAL", assigneeName: "Ana Souza" }),
+      ],
+      30,
+    )
+    expect(second?.text).toBe(
+      "Todos os 2 pendentes são de severidade crítica ou alta.",
+    )
+  })
+
+  it("sem achados pendentes nem corrigidos, não há destaque", (): void => {
+    expect(buildHighlights([], 30)).toEqual([])
+    expect(
+      buildHighlights(
+        [finding({ status: "VERIFIED", open: false, severity: "CRITICAL" })],
+        30,
+      ),
+    ).toEqual([])
+  })
+
+  it("aponta concentração grave, condições acumuladas, sem responsável e aguardando verificação", (): void => {
+    const highlights = buildHighlights(
+      [
+        finding({ severity: "CRITICAL", overdue: true, stale: true }),
+        finding({ severity: "HIGH", assigneeName: "Ana Souza" }),
+        finding({ severity: "LOW", overdue: true }),
+        finding({ status: "FIXED", open: false }),
+        finding({ status: "FIXED", open: false, severity: "CRITICAL" }),
+      ],
+      30,
+    )
+
+    expect(highlights).toEqual([
+      {
+        kind: "SEVERE_CONCENTRATION",
+        count: 2,
+        text: "2 de 3 pendentes são de severidade crítica ou alta.",
+      },
+      {
+        kind: "OVERDUE_AND_STALE",
+        count: 1,
+        text: "1 achado está vencido e, ao mesmo tempo, parado há mais de 30 dias.",
+      },
+      {
+        kind: "UNASSIGNED",
+        count: 2,
+        text: "2 pendentes estão sem responsável.",
+      },
+      {
+        kind: "AWAITING_VERIFICATION",
+        count: 2,
+        text: "2 achados corrigidos aguardam verificação.",
+      },
+    ])
   })
 })
