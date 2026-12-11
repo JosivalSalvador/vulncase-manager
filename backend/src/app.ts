@@ -13,6 +13,11 @@ import { env } from "./utils/getEnv.js"
 
 export const app: Express = express()
 
+// Atrás do Render (TRUST_PROXY=1), o IP e o HTTPS de quem acessa chegam nos
+// cabeçalhos X-Forwarded-*. Sem isto, o limite de tentativas contaria o IP do
+// proxy para todo mundo, e o cookie de sessão "secure" nunca seria enviado.
+app.set("trust proxy", env.TRUST_PROXY)
+
 app.use(helmet())
 app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }))
 app.use(express.json({ limit: "100kb" }))

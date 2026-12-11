@@ -130,7 +130,7 @@ backend/
 │   ├── resources/      um módulo por recurso (auth, users, projects, assets, members,
 │   │                   findings, evidence, stats, reports, summary, catalog)
 │   ├── middlewares/    sessão, CSRF, autenticação, papéis, validação, limite de tentativas
-│   ├── lib/            conexões e infraestrutura (prisma, redis, storage)
+│   ├── lib/            conexões e infraestrutura (prisma, redis, storage, readiness)
 │   ├── utils/          erros, paginação, datas e variáveis de ambiente
 │   ├── seed/           dados de demonstração
 │   └── test/           apoio aos testes de integração
