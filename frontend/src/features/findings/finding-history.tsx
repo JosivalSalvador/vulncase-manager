@@ -1,3 +1,4 @@
+import { Archive, ArchiveRestore } from "lucide-react"
 import { useId, useState } from "react"
 
 import { PaginationControls } from "@/components/pagination-controls"
@@ -18,7 +19,17 @@ function HistoryItem({ entry }: { entry: FindingHistoryEntry }) {
   return (
     <li className="space-y-1 border-b py-3 first:pt-0 last:border-b-0 last:pb-0">
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        {entry.fromStatus === null ? (
+        {entry.action === "ARCHIVED" ? (
+          <>
+            <Archive className="size-4" aria-hidden="true" />
+            Achado arquivado
+          </>
+        ) : entry.action === "RESTORED" ? (
+          <>
+            <ArchiveRestore className="size-4" aria-hidden="true" />
+            Achado restaurado
+          </>
+        ) : entry.fromStatus === null ? (
           <>
             Achado registrado como
             <StatusBadge status={entry.toStatus} />

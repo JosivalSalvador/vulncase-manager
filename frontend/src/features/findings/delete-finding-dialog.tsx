@@ -37,10 +37,11 @@ export function DeleteFindingDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Excluir achado?</AlertDialogTitle>
+          <AlertDialogTitle>Excluir de vez?</AlertDialogTitle>
           <AlertDialogDescription>
             “{finding.title}” será excluído, junto com o histórico e as
-            evidências dele. Não dá para desfazer.
+            evidências dele. Não dá para desfazer. Para só tirar o achado das
+            listas, guardando o registro, arquive.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -66,7 +67,7 @@ export function DeleteFindingDialog({
               })
             }
           >
-            {remove.isPending ? "Excluindo…" : "Excluir"}
+            {remove.isPending ? "Excluindo…" : "Excluir de vez"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

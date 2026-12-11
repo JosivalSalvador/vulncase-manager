@@ -1,4 +1,10 @@
-import { ChevronLeft, Pencil, Trash2 } from "lucide-react"
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronLeft,
+  Pencil,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
@@ -6,12 +12,18 @@ import { Button } from "@/components/ui/button"
 import { useCurrentUser } from "@/features/auth/use-current-user"
 import { useOwaspCatalog } from "@/features/catalog/use-owasp-catalog"
 import { SeverityBadge, StatusBadge } from "@/features/findings/badges"
+import {
+  ArchiveFindingDialog,
+  RestoreFindingDialog,
+} from "@/features/findings/archive-finding-dialog"
 import { DeleteFindingDialog } from "@/features/findings/delete-finding-dialog"
+import { formatDateTime } from "@/features/findings/date-time"
 import { FindingDetails } from "@/features/findings/finding-details"
 import { FindingFormSheet } from "@/features/findings/finding-form-sheet"
 import { FindingHistory } from "@/features/findings/finding-history"
 import { FindingStatusControl } from "@/features/findings/finding-status-control"
 import {
+  canArchiveFinding,
   canDeleteFinding,
   canWriteFindings,
 } from "@/features/findings/permissions"
@@ -31,6 +43,8 @@ export function ProjectFindingPage() {
 
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [restoring, setRestoring] = useState(false)
 
   // Sem o projeto (não existe ou sem acesso), o resto da página não faz sentido.
   if (project.error) {
@@ -68,9 +82,13 @@ export function ProjectFindingPage() {
   }
 
   const current = finding.data
+  const isArchived = Boolean(current.archivedAt)
   const canWrite = user ? canWriteFindings(user) : false
-  const canDelete =
-    user && project.data ? canDeleteFinding(user, project.data, current) : false
+  const canArchive =
+    user && project.data
+      ? canArchiveFinding(user, project.data, current)
+      : false
+  const canDelete = user ? canDeleteFinding(user) : false
 
   return (
     <div className="space-y-6 p-4 md:p-8">
@@ -94,21 +112,60 @@ export function ProjectFindingPage() {
         </div>
         {canWrite && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              <Pencil data-icon="inline-start" />
-              Editar
-            </Button>
+            {!isArchived && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil data-icon="inline-start" />
+                Editar
+              </Button>
+            )}
+            {canArchive &&
+              (isArchived ? (
+                <Button variant="outline" onClick={() => setRestoring(true)}>
+                  <ArchiveRestore data-icon="inline-start" />
+                  Restaurar
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setArchiving(true)}>
+                  <Archive data-icon="inline-start" />
+                  Arquivar
+                </Button>
+              ))}
             {canDelete && (
               <Button variant="outline" onClick={() => setDeleting(true)}>
                 <Trash2 data-icon="inline-start" />
-                Excluir
+                Excluir de vez
               </Button>
             )}
           </div>
         )}
       </header>
 
-      {canWrite && (
+      {isArchived && (
+        <section
+          role="status"
+          className="space-y-1 rounded-xl border border-dashed bg-muted/40 p-4"
+        >
+          <p className="flex items-center gap-2 font-medium">
+            <Archive className="size-4" aria-hidden="true" />
+            Achado arquivado
+          </p>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {current.archivedBy ? `por ${current.archivedBy.fullname} · ` : ""}
+            {formatDateTime(current.archivedAt ?? "")}
+          </p>
+          {current.archiveReason && (
+            <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-line">
+              {current.archiveReason}
+            </blockquote>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Não aparece nas listas, no painel nem no relatório. Para editar ou
+            mudar o status, restaure.
+          </p>
+        </section>
+      )}
+
+      {canWrite && !isArchived && (
         <FindingStatusControl projectId={projectId} finding={current} />
       )}
 
@@ -133,6 +190,20 @@ export function ProjectFindingPage() {
           finding={current}
           onClose={() => setDeleting(false)}
           onDeleted={() => void navigate(listPath)}
+        />
+      )}
+      {archiving && (
+        <ArchiveFindingDialog
+          projectId={projectId}
+          finding={current}
+          onClose={() => setArchiving(false)}
+        />
+      )}
+      {restoring && (
+        <RestoreFindingDialog
+          projectId={projectId}
+          finding={current}
+          onClose={() => setRestoring(false)}
         />
       )}
     </div>

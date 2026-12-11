@@ -8,9 +8,8 @@ export function canWriteFindings(user: User): boolean {
   return user.role === "ADMIN" || user.role === "ANALYST"
 }
 
-// Excluir apaga o histórico e as evidências junto, então é mais restrito: quem
-// registrou, o dono do projeto ou um ADMIN.
-export function canDeleteFinding(
+// Arquivar e restaurar: quem registrou, o dono do projeto ou um ADMIN.
+export function canArchiveFinding(
   user: User,
   project: Project,
   finding: Finding,
@@ -21,4 +20,10 @@ export function canDeleteFinding(
       project.ownerId === user.id ||
       finding.reporterId === user.id)
   )
+}
+
+// Excluir de vez apaga o histórico e as evidências, sem volta: só o ADMIN.
+// Os demais arquivam.
+export function canDeleteFinding(user: User): boolean {
+  return user.role === "ADMIN"
 }
