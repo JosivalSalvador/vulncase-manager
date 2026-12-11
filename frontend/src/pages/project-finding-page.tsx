@@ -11,6 +11,7 @@ import { Link, useNavigate, useParams } from "react-router"
 import { Button } from "@/components/ui/button"
 import { useCurrentUser } from "@/features/auth/use-current-user"
 import { useOwaspCatalog } from "@/features/catalog/use-owasp-catalog"
+import { FindingEvidence } from "@/features/evidence/finding-evidence"
 import { SeverityBadge, StatusBadge } from "@/features/findings/badges"
 import {
   ArchiveFindingDialog,
@@ -170,6 +171,15 @@ export function ProjectFindingPage() {
       )}
 
       <FindingDetails finding={current} owaspNames={owaspNames} />
+
+      <FindingEvidence
+        key={`evidence-${current.id}`}
+        projectId={projectId}
+        findingId={current.id}
+        user={user}
+        project={project.data}
+        archived={isArchived}
+      />
 
       <FindingHistory
         key={current.id}
