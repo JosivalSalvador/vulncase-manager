@@ -35,6 +35,11 @@ function HistoryItem({ entry }: { entry: FindingHistoryEntry }) {
       <p className="text-xs text-muted-foreground tabular-nums">
         por {entry.changedBy.fullname} · {formatDateTime(entry.createdAt)}
       </p>
+      {entry.note && (
+        <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-line text-foreground/90">
+          {entry.note}
+        </blockquote>
+      )}
     </li>
   )
 }
