@@ -14,6 +14,7 @@ import { canWriteAssets } from "@/features/assets/permissions"
 import type { Asset } from "@/features/assets/types"
 import { useAssets } from "@/features/assets/use-assets"
 import { useCurrentUser } from "@/features/auth/use-current-user"
+import { ProjectTabs } from "@/features/projects/project-tabs"
 import { useProject } from "@/features/projects/use-project"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 
@@ -165,6 +166,7 @@ export function ProjectAssetsPage() {
           </Button>
         )}
       </header>
+      <ProjectTabs projectId={projectId} />
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-full max-w-sm">
