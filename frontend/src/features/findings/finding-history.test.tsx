@@ -33,12 +33,14 @@ function entry(
   from: string | null,
   to: string,
   by: { id: string; fullname: string },
+  note: string | null = null,
 ) {
   return {
     id,
     findingId: "f1",
     fromStatus: from,
     toStatus: to,
+    note,
     changedById: by.id,
     createdAt: "2026-11-21T12:00:00.000Z",
     changedBy: by,
@@ -91,6 +93,28 @@ describe("FindingHistory", () => {
     expect(items[0]).toHaveTextContent("por Ana Ribeiro")
     expect(items[1]).toHaveTextContent(/Aberto.*para\s*Em correção/)
     expect(items[1]).toHaveTextContent("por Bruno Tavares")
+  })
+
+  it("mostra a justificativa da mudança, quando existe", async () => {
+    setup(() =>
+      json(
+        pageOf([
+          entry("h1", null, "OPEN", ana),
+          entry(
+            "h2",
+            "OPEN",
+            "ACCEPTED_RISK",
+            bruno,
+            "Risco baixo; revisar no próximo ciclo.",
+          ),
+        ]),
+      ),
+    )
+
+    const items = await screen.findAllByRole("listitem")
+
+    expect(items[0]?.querySelector("blockquote")).toBeNull()
+    expect(items[1]).toHaveTextContent("Risco baixo; revisar no próximo ciclo.")
   })
 
   it("pagina o histórico", async () => {
