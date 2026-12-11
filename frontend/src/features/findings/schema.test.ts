@@ -98,6 +98,10 @@ describe("toFindingFormValues", () => {
       asset: { id: "a1", name: "Portal web", type: "WEB" },
       assignee: null,
       reporter: { id: "u1", fullname: "Ana Ribeiro" },
+      archivedAt: null,
+      archivedById: null,
+      archiveReason: null,
+      archivedBy: null,
     }
 
     expect(toFindingFormValues(finding)).toEqual({

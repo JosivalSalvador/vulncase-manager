@@ -4,7 +4,9 @@ import { resetCsrfToken } from "@/lib/api"
 
 import {
   createFinding,
+  archiveFinding,
   deleteFinding,
+  restoreFinding,
   listDuplicates,
   listFindings,
   updateFinding,
@@ -178,6 +180,30 @@ describe("findings api", () => {
       path: "/projects/p1/findings/f1",
       method: "DELETE",
       csrf: "tok",
+    })
+  })
+
+  it("archiveFinding faz POST na rota de arquivar, com o motivo", async () => {
+    mockWrite(json(finding))
+
+    await archiveFinding("p1", "f1", "Registro repetido.")
+
+    expect(writeCall()).toEqual({
+      path: "/projects/p1/findings/f1/archive",
+      method: "POST",
+      csrf: "tok",
+      body: { reason: "Registro repetido." },
+    })
+  })
+
+  it("restoreFinding manda o comentário só quando ele existe", async () => {
+    mockWrite(json(finding))
+    await restoreFinding("p1", "f1")
+    expect(writeCall()).toEqual({
+      path: "/projects/p1/findings/f1/restore",
+      method: "POST",
+      csrf: "tok",
+      body: {},
     })
   })
 

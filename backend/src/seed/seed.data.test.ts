@@ -98,4 +98,35 @@ describe("dados do seed de demonstração", (): void => {
 
     expect((): void => validateDemoData(demoUsers, [broken])).toThrow(/VIEWER/)
   })
+
+  it("têm um achado arquivado, com motivo, para o filtro de arquivados", (): void => {
+    const archived = findings.filter((f) => f.archived)
+    expect(archived.length).toBeGreaterThan(0)
+    expect(archived.every((f) => (f.archived?.reason.length ?? 0) >= 5)).toBe(
+      true,
+    )
+  })
+
+  it("recusa arquivar antes do último passo", (): void => {
+    const [first] = demoProjects
+    const finding = first?.findings[0]
+    if (!first || !finding) {
+      throw new Error("Dados de demonstração vazios")
+    }
+
+    const broken: DemoProject = {
+      ...first,
+      findings: [
+        {
+          ...finding,
+          steps: [{ to: "IN_PROGRESS", daysAgo: 5, by: "ana" }],
+          archived: { daysAgo: 10, by: "ana", reason: "Motivo qualquer" },
+        },
+      ],
+    }
+
+    expect((): void => validateDemoData(demoUsers, [broken])).toThrow(
+      /depois do último passo/,
+    )
+  })
 })

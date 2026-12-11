@@ -4,6 +4,7 @@ import { requireRole } from "../../middlewares/requireRole.js"
 import { validate } from "../../middlewares/validate.js"
 import evidenceRouter from "../evidence/evidence.router.js"
 import {
+  archiveFinding,
   changeFindingStatus,
   createFinding,
   deleteFinding,
@@ -11,15 +12,18 @@ import {
   listFindingHistory,
   listFindings,
   listPossibleDuplicates,
+  restoreFinding,
   updateFinding,
 } from "./findings.controller.js"
 import {
+  archiveFindingSchema,
   changeStatusSchema,
   createFindingSchema,
   duplicatesQuerySchema,
   findingParamsSchema,
   listFindingsQuerySchema,
   listHistoryQuerySchema,
+  restoreFindingSchema,
   updateFindingSchema,
 } from "./findings.schema.js"
 
@@ -56,7 +60,23 @@ findingsRouter.patch(
   validate({ body: updateFindingSchema }),
   updateFinding,
 )
+// Excluir apaga o histórico e as evidências; no dia a dia, use o arquivamento.
 findingsRouter.delete("/:findingId", params, canWrite, deleteFinding)
+
+findingsRouter.post(
+  "/:findingId/archive",
+  params,
+  canWrite,
+  validate({ body: archiveFindingSchema }),
+  archiveFinding,
+)
+findingsRouter.post(
+  "/:findingId/restore",
+  params,
+  canWrite,
+  validate({ body: restoreFindingSchema }),
+  restoreFinding,
+)
 
 findingsRouter.patch(
   "/:findingId/status",

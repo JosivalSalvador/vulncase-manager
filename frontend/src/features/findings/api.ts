@@ -23,6 +23,8 @@ export type ListFindingsParams = {
   overdue?: boolean
   // Só os abertos há mais de N dias (de 1 a 365).
   staleDays?: number
+  // true: só os arquivados. Sem ele, só os ativos.
+  archived?: boolean
 }
 
 // Filtros vazios são omitidos da URL pelo cliente da API. O back ordena do mais
@@ -56,6 +58,32 @@ export function updateFinding(
   })
 }
 
+// Arquivar tira o achado das listas e dos números, mas guarda o histórico e as
+// evidências. O motivo é obrigatório e fica registrado no histórico.
+export function archiveFinding(
+  projectId: string,
+  findingId: string,
+  reason: string,
+) {
+  return api<Finding>(`/projects/${projectId}/findings/${findingId}/archive`, {
+    method: "POST",
+    body: { reason },
+  })
+}
+
+// O comentário de quem restaura é opcional.
+export function restoreFinding(
+  projectId: string,
+  findingId: string,
+  note?: string,
+) {
+  return api<Finding>(`/projects/${projectId}/findings/${findingId}/restore`, {
+    method: "POST",
+    body: note ? { note } : {},
+  })
+}
+
+// Excluir de vez (só ADMIN): apaga o histórico e as evidências junto.
 export function deleteFinding(projectId: string, findingId: string) {
   return api(`/projects/${projectId}/findings/${findingId}`, {
     method: "DELETE",

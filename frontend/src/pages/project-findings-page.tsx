@@ -1,4 +1,11 @@
-import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react"
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronLeft,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
 
@@ -6,6 +13,10 @@ import { FormField } from "@/components/form-field"
 import { PaginationControls } from "@/components/pagination-controls"
 import { Button } from "@/components/ui/button"
 import { useCurrentUser } from "@/features/auth/use-current-user"
+import {
+  ArchiveFindingDialog,
+  RestoreFindingDialog,
+} from "@/features/findings/archive-finding-dialog"
 import { DeleteFindingDialog } from "@/features/findings/delete-finding-dialog"
 import {
   FindingFilters,
@@ -19,6 +30,7 @@ import {
   parseStatus,
 } from "@/features/findings/filters"
 import {
+  canArchiveFinding,
   canDeleteFinding,
   canWriteFindings,
 } from "@/features/findings/permissions"
@@ -48,6 +60,7 @@ export function ProjectFindingsPage() {
   const overdue = searchParams.get("overdue") === "true"
   const staleDays = parseStale(searchParams.get("stale"))
   const search = searchParams.get("search") ?? ""
+  const archived = searchParams.get("archived") === "true"
 
   const [term, setTerm] = useState(search)
   const debouncedTerm = useDebouncedValue(term, SEARCH_DELAY_MS).trim()
@@ -104,6 +117,7 @@ export function ProjectFindingsPage() {
       search,
       overdue: overdue || undefined,
       staleDays,
+      archived: archived || undefined,
     },
   )
 
@@ -117,38 +131,65 @@ export function ProjectFindingsPage() {
   const outOfRange = isEmpty && data.meta.total > 0
   const emptyMessage = isFiltered
     ? "Nenhum achado encontrado com esse filtro."
-    : "Nenhum achado ainda."
+    : archived
+      ? "Nenhum achado arquivado."
+      : "Nenhum achado ainda."
 
   const { data: user } = useCurrentUser()
   const canWrite = user ? canWriteFindings(user) : false
   // "new" abre o formulário de criação; um achado abre o de edição.
   const [editing, setEditing] = useState<Finding | "new" | null>(null)
   const [deleting, setDeleting] = useState<Finding | null>(null)
+  const [archiving, setArchiving] = useState<Finding | null>(null)
+  const [restoring, setRestoring] = useState<Finding | null>(null)
 
-  // Leitor só consulta: sem coluna de ações.
+  // Leitor só consulta: sem coluna de ações. Um achado arquivado não se edita:
+  // só se restaura (ou, para o ADMIN, se exclui de vez).
   const renderActions = canWrite
     ? (finding: Finding) => (
         <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Editar ${finding.title}`}
-            onClick={() => setEditing(finding)}
-          >
-            <Pencil />
-          </Button>
+          {!finding.archivedAt && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Editar ${finding.title}`}
+              onClick={() => setEditing(finding)}
+            >
+              <Pencil />
+            </Button>
+          )}
           {user &&
             project.data &&
-            canDeleteFinding(user, project.data, finding) && (
+            canArchiveFinding(user, project.data, finding) &&
+            (!finding.archivedAt ? (
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Excluir ${finding.title}`}
-                onClick={() => setDeleting(finding)}
+                aria-label={`Arquivar ${finding.title}`}
+                onClick={() => setArchiving(finding)}
               >
-                <Trash2 />
+                <Archive />
               </Button>
-            )}
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Restaurar ${finding.title}`}
+                onClick={() => setRestoring(finding)}
+              >
+                <ArchiveRestore />
+              </Button>
+            ))}
+          {user && canDeleteFinding(user) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Excluir ${finding.title}`}
+              onClick={() => setDeleting(finding)}
+            >
+              <Trash2 />
+            </Button>
+          )}
         </div>
       )
     : undefined
@@ -178,7 +219,9 @@ export function ProjectFindingsPage() {
             <ChevronLeft className="size-4" aria-hidden="true" />
             Voltar para o projeto
           </Link>
-          <h1 className="text-2xl font-semibold">Achados</h1>
+          <h1 className="text-2xl font-semibold">
+            {archived ? "Achados arquivados" : "Achados"}
+          </h1>
           {project.data && (
             <p className="text-sm text-muted-foreground">{project.data.name}</p>
           )}
@@ -206,6 +249,7 @@ export function ProjectFindingsPage() {
           status={status}
           overdue={overdue}
           staleDays={staleDays}
+          archived={archived}
           onChange={changeFilter}
         />
       </div>
@@ -247,6 +291,8 @@ export function ProjectFindingsPage() {
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
                 {data.meta.total} {data.meta.total === 1 ? "achado" : "achados"}
+                {archived &&
+                  (data.meta.total === 1 ? " arquivado" : " arquivados")}
               </p>
               <FindingListTable
                 findings={data.data}
@@ -274,6 +320,20 @@ export function ProjectFindingsPage() {
           projectId={projectId}
           finding={deleting}
           onClose={() => setDeleting(null)}
+        />
+      )}
+      {archiving && (
+        <ArchiveFindingDialog
+          projectId={projectId}
+          finding={archiving}
+          onClose={() => setArchiving(null)}
+        />
+      )}
+      {restoring && (
+        <RestoreFindingDialog
+          projectId={projectId}
+          finding={restoring}
+          onClose={() => setRestoring(null)}
         />
       )}
     </div>

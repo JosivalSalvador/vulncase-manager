@@ -117,6 +117,28 @@ describe("FindingHistory", () => {
     expect(items[1]).toHaveTextContent("Risco baixo; revisar no próximo ciclo.")
   })
 
+  it("mostra o arquivamento e a restauração, com o motivo", async () => {
+    setup(() =>
+      json(
+        pageOf([
+          entry("h1", null, "OPEN", ana),
+          {
+            ...entry("h2", "OPEN", "OPEN", ana, "Registro repetido."),
+            action: "ARCHIVED",
+          },
+          { ...entry("h3", "OPEN", "OPEN", bruno), action: "RESTORED" },
+        ]),
+      ),
+    )
+
+    const items = await screen.findAllByRole("listitem")
+
+    expect(items[1]).toHaveTextContent("Achado arquivado")
+    expect(items[1]).toHaveTextContent("Registro repetido.")
+    expect(items[2]).toHaveTextContent("Achado restaurado")
+    expect(items[2]).toHaveTextContent("por Bruno Tavares")
+  })
+
   it("pagina o histórico", async () => {
     const user = setup((page) =>
       json(

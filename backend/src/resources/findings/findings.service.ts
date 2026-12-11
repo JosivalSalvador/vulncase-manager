@@ -13,11 +13,13 @@ import {
 } from "./findings.transitions.js"
 import { getProjectService } from "../projects/projects.service.js"
 import type {
+  ArchiveFindingInput,
   ChangeStatusInput,
   CreateFindingInput,
   DuplicatesQuery,
   ListFindingsQuery,
   ListHistoryQuery,
+  RestoreFindingInput,
   UpdateFindingInput,
 } from "./findings.types.js"
 
@@ -26,6 +28,7 @@ const findingInclude = {
   asset: { select: { id: true, name: true, type: true } },
   assignee: { select: { id: true, fullname: true } },
   reporter: { select: { id: true, fullname: true } },
+  archivedBy: { select: { id: true, fullname: true } },
 } as const
 
 // Quem fez a mudança de status, para mostrar no histórico.
@@ -93,6 +96,7 @@ async function findDuplicates(
       projectId,
       assetId: probe.assetId ?? null,
       status: { in: OPEN_STATUSES },
+      archivedAt: null,
     },
     select: {
       id: true,
@@ -173,10 +177,13 @@ export async function listFindingsService(
     search,
     overdue,
     staleDays,
+    archived,
   } = query
 
   const where = {
     projectId,
+    // Por padrão só os ativos; archived=true mostra só os arquivados.
+    archivedAt: archived ? { not: null } : null,
     ...(severity ? { severity } : {}),
     ...(status ? { status } : {}),
     ...(assigneeId ? { assigneeId } : {}),
@@ -227,6 +234,7 @@ export async function updateFindingService(
   findingId: string,
   input: UpdateFindingInput,
 ) {
+  await getActiveFindingService(projectId, findingId)
   await assertRelationsBelongToProject(
     projectId,
     input.assetId,
@@ -241,24 +249,127 @@ export async function updateFindingService(
   })
 }
 
+// Um achado arquivado fica congelado: para editar, mudar o status ou mexer
+// nas evidências, é preciso restaurá-lo antes.
+export async function getActiveFindingService(
+  projectId: string,
+  findingId: string,
+) {
+  const finding = await getFindingService(projectId, findingId)
+  if (finding.archivedAt) {
+    throw new AppError(
+      409,
+      "Este achado está arquivado. Restaure-o antes de alterá-lo",
+    )
+  }
+  return finding
+}
+
+// Arquivar e restaurar ficam com quem registrou, o dono do projeto e o ADMIN
+// (a mesma regra que valia para excluir).
+async function assertCanArchive(
+  user: PublicUser,
+  projectId: string,
+  reporterId: string,
+): Promise<void> {
+  if (user.role === "ADMIN" || reporterId === user.id) return
+  const project = await getProjectService(projectId)
+  if (project.ownerId !== user.id) {
+    throw new AppError(
+      403,
+      "Só quem registrou o achado, o dono do projeto ou um ADMIN pode arquivá-lo ou restaurá-lo",
+    )
+  }
+}
+
+export async function archiveFindingService(
+  user: PublicUser,
+  projectId: string,
+  findingId: string,
+  input: ArchiveFindingInput,
+) {
+  const finding = await getActiveFindingService(projectId, findingId)
+  await assertCanArchive(user, projectId, finding.reporterId)
+
+  // Arquiva e grava no histórico juntos. O "archivedAt: null" no where evita
+  // que dois pedidos ao mesmo tempo arquivem duas vezes.
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.finding.updateMany({
+      where: { id: findingId, projectId, archivedAt: null },
+      data: {
+        archivedAt: new Date(),
+        archivedById: user.id,
+        archiveReason: input.reason,
+      },
+    })
+    if (updated.count === 0) {
+      throw new AppError(409, "Este achado já foi arquivado")
+    }
+
+    await tx.statusHistory.create({
+      data: {
+        findingId,
+        changedById: user.id,
+        fromStatus: finding.status,
+        toStatus: finding.status,
+        note: input.reason,
+        action: "ARCHIVED",
+      },
+    })
+  })
+
+  return getFindingService(projectId, findingId)
+}
+
+export async function restoreFindingService(
+  user: PublicUser,
+  projectId: string,
+  findingId: string,
+  input: RestoreFindingInput,
+) {
+  const finding = await getFindingService(projectId, findingId)
+  if (!finding.archivedAt) {
+    throw new AppError(409, "Este achado não está arquivado")
+  }
+  await assertCanArchive(user, projectId, finding.reporterId)
+
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.finding.updateMany({
+      where: { id: findingId, projectId, archivedAt: { not: null } },
+      data: { archivedAt: null, archivedById: null, archiveReason: null },
+    })
+    if (updated.count === 0) {
+      throw new AppError(409, "Este achado não está arquivado")
+    }
+
+    await tx.statusHistory.create({
+      data: {
+        findingId,
+        changedById: user.id,
+        fromStatus: finding.status,
+        toStatus: finding.status,
+        note: input.note ?? null,
+        action: "RESTORED",
+      },
+    })
+  })
+
+  return getFindingService(projectId, findingId)
+}
+
+// Excluir de verdade apaga o histórico e as evidências, sem volta. No dia a
+// dia, o caminho é arquivar; excluir fica só para o ADMIN. A checagem vem
+// depois da busca, para um achado de outro projeto continuar dando 404.
 export async function deleteFindingService(
   user: PublicUser,
   projectId: string,
   findingId: string,
 ): Promise<void> {
-  const finding = await getFindingService(projectId, findingId)
-  const project = await getProjectService(projectId)
-
-  // Excluir apaga também o histórico e as evidências do achado, então fica
-  // restrito a quem registrou, ao dono do projeto e ao ADMIN.
-  const allowed =
-    user.role === "ADMIN" ||
-    project.ownerId === user.id ||
-    finding.reporterId === user.id
-  if (!allowed) {
+  await getFindingService(projectId, findingId)
+  if (user.role !== "ADMIN") {
     throw new AppError(
       403,
-      "Só quem registrou o achado, o dono do projeto ou um ADMIN pode excluí-lo",
+      "Só um ADMIN pode excluir um achado. Para tirá-lo das listas, arquive",
     )
   }
 
@@ -279,7 +390,7 @@ export async function changeFindingStatusService(
   findingId: string,
   input: ChangeStatusInput,
 ) {
-  const finding = await getFindingService(projectId, findingId)
+  const finding = await getActiveFindingService(projectId, findingId)
   const from = finding.status
   const to = input.status
 

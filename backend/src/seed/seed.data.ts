@@ -38,6 +38,13 @@ export interface DemoStep {
   note?: string
 }
 
+// Arquivamento, também contado em dias atrás. Fica depois do último passo.
+export interface DemoArchive {
+  daysAgo: number
+  by: DemoUserKey
+  reason: string
+}
+
 export interface DemoFinding {
   asset: string
   title: string
@@ -55,6 +62,7 @@ export interface DemoFinding {
   // Do primeiro para o último. O status final é o do último passo (ou OPEN).
   steps: DemoStep[]
   evidence?: DemoEvidence[]
+  archived?: DemoArchive
 }
 
 export interface DemoProject {
@@ -168,6 +176,31 @@ const portalAluno: DemoProject = {
       createdDaysAgo: 38,
       dueInDays: 7,
       steps: [],
+    },
+    {
+      // Registrado duas vezes por engano e arquivado: some das listas e dos
+      // números, mas continua no filtro "Arquivados" com o motivo.
+      asset: "Portal web",
+      title: "XSS na página de busca de disciplinas",
+      description:
+        "Ao buscar uma disciplina, o texto da busca aparece na página de resultados sem tratamento. Um parâmetro q com HTML é interpretado pelo navegador.",
+      severity: "HIGH",
+      remediation:
+        "Escapar o termo de busca antes de colocá-lo na página de resultados.",
+      owaspCategory: "A03:2021",
+      cwe: "CWE-79",
+      cve: null,
+      reporter: "ana",
+      assignee: null,
+      createdDaysAgo: 37,
+      dueInDays: null,
+      steps: [],
+      archived: {
+        daysAgo: 36,
+        by: "ana",
+        reason:
+          "Registro repetido: o mesmo XSS já está no achado aberto pelo Bruno (XSS refletido na busca de disciplinas).",
+      },
     },
     {
       asset: "Portal web",

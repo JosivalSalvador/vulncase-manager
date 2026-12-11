@@ -418,7 +418,8 @@ describe("limpeza dos arquivos no disco", (): void => {
     const second: StoredEvidence = await seedEvidence(finding)
     const keeper: StoredEvidence = await seedEvidence(otherFindingId)
 
-    const response: ApiResponse = await send(owner.client, {
+    // Excluir de vez é só do ADMIN; os demais arquivam.
+    const response: ApiResponse = await send(admin.client, {
       method: "DELETE",
       path: `/projects/${projectId}/findings/${finding}`,
     })

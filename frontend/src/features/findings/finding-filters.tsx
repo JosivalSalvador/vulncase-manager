@@ -8,13 +8,14 @@ import {
   type Severity,
 } from "./labels"
 
-export type FilterKey = "severity" | "status" | "overdue" | "stale"
+export type FilterKey = "severity" | "status" | "overdue" | "stale" | "archived"
 
 type FindingFiltersProps = {
   severity: Severity | undefined
   status: FindingStatus | undefined
   overdue: boolean
   staleDays: number | undefined
+  archived: boolean
   // Valor vazio (undefined) tira o filtro.
   onChange: (key: FilterKey, value: string | undefined) => void
 }
@@ -24,6 +25,7 @@ export function FindingFilters({
   status,
   overdue,
   staleDays,
+  archived,
   onChange,
 }: FindingFiltersProps) {
   return (
@@ -86,6 +88,17 @@ export function FindingFilters({
           }
         />
         Só vencidos
+      </label>
+      <label className="flex h-8 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={archived}
+          onChange={(event) =>
+            onChange("archived", event.target.checked ? "true" : undefined)
+          }
+        />
+        Só arquivados
       </label>
     </>
   )

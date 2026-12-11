@@ -101,6 +101,11 @@ function projectCalls(): Call[] {
       body: { status: "IN_PROGRESS" },
     },
     { method: "DELETE", path: `${base}/findings/${ownerFindingId}` },
+    {
+      method: "POST",
+      path: `${base}/findings/${ownerFindingId}/archive`,
+      body: { reason: "Motivo do arquivamento." },
+    },
     { method: "GET", path: `${base}/stats` },
     { method: "GET", path: `${base}/report?format=csv` },
     { method: "GET", path: `${base}/summary` },
@@ -288,6 +293,11 @@ describe("VIEWER (membro só de leitura)", (): void => {
         body: { status: "IN_PROGRESS" },
       },
       { method: "DELETE", path: `${base}/findings/${ownerFindingId}` },
+      {
+        method: "POST",
+        path: `${base}/findings/${ownerFindingId}/archive`,
+        body: { reason: "Motivo do arquivamento." },
+      },
       { method: "POST", path: `${base}/findings/${ownerFindingId}/evidence` },
       {
         method: "POST",
@@ -366,25 +376,34 @@ describe("ANALYST que é membro, mas não é o dono", (): void => {
     expect(await prisma.projectMember.count({ where: { projectId } })).toBe(3)
   })
 
-  it("não exclui o achado de outra pessoa, mas exclui o que ele mesmo registrou", async (): Promise<void> => {
+  it("arquiva o achado que registrou, mas não o de outra pessoa, e não exclui nenhum", async (): Promise<void> => {
+    const archiveBody = { reason: "Registro repetido, arquivado." }
     const others: ApiResponse = await member.client.request(
-      "DELETE",
-      `/projects/${projectId}/findings/${ownerFindingId}`,
-      { csrf: true },
+      "POST",
+      `/projects/${projectId}/findings/${ownerFindingId}/archive`,
+      { body: archiveBody, csrf: true },
     )
     const mine: ApiResponse = await member.client.request(
+      "POST",
+      `/projects/${projectId}/findings/${memberFindingId}/archive`,
+      { body: archiveBody, csrf: true },
+    )
+    // Excluir de vez é só do ADMIN, mesmo para quem registrou.
+    const remove: ApiResponse = await member.client.request(
       "DELETE",
       `/projects/${projectId}/findings/${memberFindingId}`,
       { csrf: true },
     )
 
     expect(others.status).toBe(403)
-    expect(mine.status).toBe(204)
-    expect(await prisma.finding.count({ where: { id: ownerFindingId } })).toBe(
-      1,
-    )
+    expect(mine.status).toBe(200)
+    expect(remove.status).toBe(403)
+    const owners = await prisma.finding.findUniqueOrThrow({
+      where: { id: ownerFindingId },
+    })
+    expect(owners.archivedAt).toBeNull()
     expect(await prisma.finding.count({ where: { id: memberFindingId } })).toBe(
-      0,
+      1,
     )
   })
 
@@ -455,7 +474,7 @@ describe("dono do projeto", (): void => {
     expect(byAdmin.status).toBe(409)
   })
 
-  it("exclui o achado de outro membro e, por fim, o próprio projeto", async (): Promise<void> => {
+  it("arquiva o achado de outro membro e, por fim, exclui o próprio projeto", async (): Promise<void> => {
     const ownProject: string = await createProject(
       owner.client,
       "Projeto Delta",
@@ -463,10 +482,10 @@ describe("dono do projeto", (): void => {
     await addMember(owner.client, ownProject, member.email)
     const findingId: string = await createFinding(member.client, ownProject)
 
-    const removeFinding: ApiResponse = await owner.client.request(
-      "DELETE",
-      `/projects/${ownProject}/findings/${findingId}`,
-      { csrf: true },
+    const archiveFinding: ApiResponse = await owner.client.request(
+      "POST",
+      `/projects/${ownProject}/findings/${findingId}/archive`,
+      { body: { reason: "Achado fora do escopo." }, csrf: true },
     )
     const removeProject: ApiResponse = await owner.client.request(
       "DELETE",
@@ -478,7 +497,7 @@ describe("dono do projeto", (): void => {
       `/projects/${ownProject}`,
     )
 
-    expect(removeFinding.status).toBe(204)
+    expect(archiveFinding.status).toBe(200)
     expect(removeProject.status).toBe(204)
     expect(after.status).toBe(404)
   })

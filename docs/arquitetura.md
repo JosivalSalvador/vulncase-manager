@@ -171,16 +171,16 @@ erDiagram
 | `Project` | nome, descrição, dono | O criador vira dono e primeiro membro |
 | `ProjectMember` | projeto e usuário | Chave composta. Define quem enxerga o projeto |
 | `Asset` | nome, tipo, identificador | Tipos: web, mobile, rede e código |
-| `Finding` | título, descrição, severidade, status, correção proposta, OWASP, CWE, CVE, prazo | Ativo e responsável são opcionais. Guarda também quem registrou |
+| `Finding` | título, descrição, severidade, status, correção proposta, OWASP, CWE, CVE, prazo | Ativo e responsável são opcionais. Guarda também quem registrou e, se arquivado, quando, por quem e por quê |
 | `Evidence` | nome gerado, nome original, tipo, tamanho | Pertence a um achado e guarda quem enviou |
-| `StatusHistory` | status anterior, novo status, quem mudou | O status anterior é nulo no registro de criação |
+| `StatusHistory` | ação, status anterior, novo status, justificativa, quem mudou | O status anterior é nulo no registro de criação. A ação separa mudança de status, arquivamento e restauração |
 
 Os identificadores são UUIDs. Há índices nas consultas mais comuns (achados por projeto e status, por projeto e severidade, por responsável e por ativo).
 
 ### O que acontece quando algo é excluído
 
 - Excluir um **projeto** apaga em cascata membros, ativos, achados, evidências e histórico.
-- Excluir um **achado** apaga evidências e histórico.
+- Um **achado** normalmente não é excluído, e sim **arquivado**: ele sai das listas, do painel e do relatório, mas o registro, o histórico e as evidências ficam, e dá para restaurar. Num sistema de gestão de vulnerabilidades, apagar um achado apagaria também a prova de que o problema existiu e do que foi decidido sobre ele. Excluir de vez (com evidências e histórico) fica só para o administrador.
 - Excluir um **ativo** não apaga os achados dele, que apenas ficam sem ativo.
 - Quando um **membro** sai do projeto, os achados sob responsabilidade dele ficam sem responsável.
 - Como o banco só remove os registros, o código também apaga do disco os arquivos das evidências quando um achado ou projeto é excluído.

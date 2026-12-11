@@ -1,6 +1,9 @@
 import { ZodError } from "zod"
 
-import { createFindingSchema } from "../resources/findings/findings.schema.js"
+import {
+  archiveFindingSchema,
+  createFindingSchema,
+} from "../resources/findings/findings.schema.js"
 import {
   assertTransitionAllowed,
   noteRequired,
@@ -103,6 +106,21 @@ export function validateDemoData(
         assertCanWork(where, step.by, members)
         previous = step.to
         previousDay = step.daysAgo
+      }
+
+      // O arquivamento vem depois do último passo e pede o motivo, como na API.
+      if (finding.archived) {
+        const { by, daysAgo, reason } = finding.archived
+        if (daysAgo >= previousDay) {
+          fail(where, "o arquivamento precisa vir depois do último passo")
+        }
+        if (!archiveFindingSchema.safeParse({ reason }).success) {
+          fail(
+            where,
+            "o motivo do arquivamento precisa ter de 5 a 1000 caracteres",
+          )
+        }
+        assertCanWork(where, by, members)
       }
     }
   }

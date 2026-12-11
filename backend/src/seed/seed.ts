@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs"
 
-import type { FindingStatus } from "../generated/prisma/enums.js"
+import type { FindingStatus, HistoryAction } from "../generated/prisma/enums.js"
 import { prisma } from "../lib/prisma.js"
 import { removeFiles, saveFile } from "../lib/storage.js"
 import { daysAgo, startOfToday } from "../utils/dates.js"
@@ -27,6 +27,7 @@ interface HistoryRow {
   fromStatus: FindingStatus | null
   toStatus: FindingStatus
   note: string | null
+  action?: HistoryAction
   createdAt: Date
 }
 
@@ -123,6 +124,18 @@ async function createFinding(
     previous = step.to
   }
 
+  const archived = finding.archived
+  if (archived) {
+    history.push({
+      changedById: idOf(ids, archived.by),
+      fromStatus: previous,
+      toStatus: previous,
+      note: archived.reason,
+      action: "ARCHIVED",
+      createdAt: daysAgo(archived.daysAgo),
+    })
+  }
+
   const evidences = []
   for (const evidence of finding.evidence ?? []) {
     const buffer = Buffer.from(evidence.content, "utf8")
@@ -153,7 +166,12 @@ async function createFinding(
       assigneeId: finding.assignee ? idOf(ids, finding.assignee) : null,
       createdAt,
       // Sem isso o Prisma carimbaria "agora", e o achado pareceria recente.
-      updatedAt: daysAgo(lastStep?.daysAgo ?? finding.createdDaysAgo),
+      updatedAt: daysAgo(
+        archived?.daysAgo ?? lastStep?.daysAgo ?? finding.createdDaysAgo,
+      ),
+      archivedAt: archived ? daysAgo(archived.daysAgo) : null,
+      archivedById: archived ? idOf(ids, archived.by) : null,
+      archiveReason: archived?.reason ?? null,
       history: { create: history },
       evidences: { create: evidences },
     },

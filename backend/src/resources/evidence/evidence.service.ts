@@ -4,7 +4,10 @@ import { prisma } from "../../lib/prisma.js"
 import { removeFiles, saveFile } from "../../lib/storage.js"
 import { AppError } from "../../utils/AppError.js"
 import type { PublicUser } from "../auth/auth.types.js"
-import { getFindingService } from "../findings/findings.service.js"
+import {
+  getActiveFindingService,
+  getFindingService,
+} from "../findings/findings.service.js"
 import { getProjectService } from "../projects/projects.service.js"
 import { detectAllowedFileType } from "./evidence.detect.js"
 
@@ -42,8 +45,9 @@ export async function uploadEvidenceService(
   findingId: string,
   file: Express.Multer.File | undefined,
 ) {
-  // Confirma que o achado é deste projeto antes de qualquer outra coisa.
-  await getFindingService(projectId, findingId)
+  // Confirma que o achado é deste projeto (e não está arquivado) antes de
+  // qualquer outra coisa.
+  await getActiveFindingService(projectId, findingId)
 
   if (!file || file.size === 0) {
     throw new AppError(400, 'Envie um arquivo não vazio no campo "file"')
@@ -128,6 +132,9 @@ export async function deleteEvidenceService(
   if (!evidence) {
     throw new AppError(404, "Evidência não encontrada")
   }
+
+  // As evidências de um achado arquivado ficam guardadas como estão.
+  await getActiveFindingService(projectId, findingId)
 
   const project = await getProjectService(projectId)
 

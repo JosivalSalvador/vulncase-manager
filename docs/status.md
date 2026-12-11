@@ -67,7 +67,7 @@ Um caminho que mostra a ferramenta funcionando de ponta a ponta. O `npm run seed
 
 1. **Dashboard geral.** Entrar como `ana@vulncase.test` (analista) e ver os números dos três projetos: severidade, status, vencidos e parados.
 2. **Painel de um projeto.** Abrir o *Portal do Aluno*: gráficos, resumo automático e download do relatório em CSV e em Markdown.
-3. **Ciclo de um achado.** Abrir um achado, ver o histórico e mudar o status: só aparecem as transições válidas. Tentar marcar como risco aceito sem justificativa e ver o pedido do motivo; com o motivo, ele aparece no histórico.
+3. **Ciclo de um achado.** Abrir um achado, ver o histórico e mudar o status: só aparecem as transições válidas. Tentar marcar como risco aceito sem justificativa e ver o pedido do motivo; com o motivo, ele aparece no histórico. Marcar "Só arquivados" na lista para ver o achado repetido que foi arquivado, com o motivo, e restaurá-lo.
 4. **Deduplicação e catálogo.** Registrar um achado com título parecido com um existente e ver o aviso de duplicata. Escolher a categoria OWASP e um CWE nas sugestões.
 5. **Evidência.** Enviar uma imagem ou um PDF e baixá-lo. Tentar enviar um SVG ou um HTML e ver o envio recusado.
 6. **Permissões.** Entrar como `carla@vulncase.test` (visualizador): só leitura, sem botões de escrita. Abrir o endereço de um projeto do qual a pessoa não é membro e ver o 404.
@@ -80,7 +80,7 @@ O que o projeto não cobre, de propósito, por ser um protótipo. Os pontos de s
 - **Autenticação básica:** não há recuperação de senha, segundo fator nem checagem de senhas vazadas. A política de senha exige apenas o tamanho.
 - **Limite de tentativas** só por IP e só no login e no cadastro. Não há bloqueio por conta nem limite geral de requisições.
 - **Cadastro:** responder "e-mail já cadastrado" permite descobrir quais e-mails existem. É uma decisão registrada: sem envio de e-mail, a alternativa deixaria quem já tem conta sem explicação.
-- **Auditoria:** só as mudanças de status têm histórico consultável. As demais ações aparecem apenas no log de acesso.
+- **Auditoria:** só as mudanças de status, o arquivamento e a restauração têm histórico consultável. As demais ações aparecem apenas no log de acesso.
 - **Validação de CWE e CVE:** só o formato é conferido, enquanto a categoria OWASP é conferida contra o catálogo. A lista de CWE é uma seleção das mais comuns.
 - **Nomes em português:** a edição 2025 do OWASP ainda não tem tradução oficial, então os nomes em português dessas categorias são traduções do projeto. Os nomes oficiais, em inglês, também ficam no catálogo.
 - **Evidências:** sem antivírus e sem criptografia própria. O tipo é conferido pelo conteúdo, mas o conteúdo de PDFs e textos não é inspecionado, e por isso o download é sempre como anexo.
