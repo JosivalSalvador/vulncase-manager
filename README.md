@@ -103,6 +103,10 @@ A aplicação abre em `http://localhost:5173`.
 
 **4. Entre com um usuário de demonstração.** O `npm run seed` cria quatro usuários e três projetos com achados, e imprime a senha de todos no final. Os usuários são `admin@vulncase.test` (administrador), `ana@vulncase.test` e `bruno@vulncase.test` (analistas) e `carla@vulncase.test` (visualizadora). Um roteiro de demonstração, de ponta a ponta, está em [`docs/status.md`](docs/status.md#roteiro-de-demonstração).
 
+O roteiro de `docs/status.md` é o vigente. Guias avulsos que circularam antes, como `Guia-VulnCase.pdf` e `Guia-VulnCase.txt`, descrevem uma versão anterior do projeto e valem só como registro histórico.
+
+**Se o login der erro 500 logo depois de o MySQL reiniciar** (no log da API, `pool failed to retrieve a connection`), confira se o `DATABASE_URL` do seu `.env` termina em `?allowPublicKeyRetrieval=true`, como no `.env.example`. Sem isso, o driver não completa a autenticação do MySQL 8.4 enquanto o cache de senhas do banco está vazio.
+
 ## Qualidade e segurança no desenvolvimento
 
 As verificações fazem parte do caminho que o código percorre, do commit até o deploy, e rodam sozinhas:

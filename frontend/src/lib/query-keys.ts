@@ -31,10 +31,17 @@ export const queryKeys = {
     ["projects", "findings", id, "detail", findingId] as const,
   findingHistory: (id: string, findingId: string, params: object) =>
     ["projects", "findings", id, "history", findingId, params] as const,
+  // Também debaixo do prefixo dos achados: excluir o achado limpa as
+  // evidências dele do cache. O id do achado é o 5º item, como no histórico.
+  findingEvidence: (id: string, findingId: string) =>
+    ["projects", "findings", id, "evidence", findingId] as const,
   // Fica fora do prefixo dos achados: salvar não pode refazer esta consulta com
   // o formulário aberto, senão o achado novo apareceria como duplicata dele.
   findingDuplicates: (id: string, params: object | null) =>
     ["projects", "duplicates", id, params] as const,
+  // Administração de usuários (só ADMIN): o prefixo pega todas as listas.
+  users: ["users"] as const,
+  userList: (params: object) => ["users", "list", params] as const,
   owaspCatalog: ["catalog", "owasp"] as const,
   cweCatalog: ["catalog", "cwe"] as const,
 }
