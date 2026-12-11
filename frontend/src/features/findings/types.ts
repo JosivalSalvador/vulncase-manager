@@ -71,6 +71,8 @@ export type FindingHistoryEntry = {
   findingId: string
   fromStatus: FindingStatus | null
   toStatus: FindingStatus
+  // Por que a mudança foi feita. null quando não houve justificativa.
+  note: string | null
   changedById: string
   createdAt: string
   changedBy: FindingPerson
