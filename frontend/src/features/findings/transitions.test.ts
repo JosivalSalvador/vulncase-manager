@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { STATUSES } from "./labels"
-import { nextStatuses } from "./transitions"
+import { nextStatuses, noteRequired } from "./transitions"
 
 const ALL = STATUSES.map((status) => status.value)
 
@@ -44,5 +44,30 @@ describe("nextStatuses", () => {
     expect(nextStatuses("VERIFIED")).toEqual(["OPEN"])
     expect(nextStatuses("ACCEPTED_RISK")).toEqual(["OPEN"])
     expect(nextStatuses("FALSE_POSITIVE")).toEqual(["OPEN"])
+  })
+})
+
+describe("noteRequired", () => {
+  // Mesma lista, escrita à mão, do teste do back.
+  const NEEDS_NOTE = [
+    "OPEN→ACCEPTED_RISK",
+    "OPEN→FALSE_POSITIVE",
+    "IN_PROGRESS→ACCEPTED_RISK",
+    "IN_PROGRESS→FALSE_POSITIVE",
+    "FIXED→IN_PROGRESS",
+    "FIXED→OPEN",
+    "VERIFIED→OPEN",
+    "ACCEPTED_RISK→OPEN",
+    "FALSE_POSITIVE→OPEN",
+  ]
+
+  it("pede justificativa só ao fechar sem corrigir ou ao desfazer um fechamento", () => {
+    const required = ALL.flatMap((from) =>
+      nextStatuses(from)
+        .filter((to) => noteRequired(from, to))
+        .map((to) => `${from}→${to}`),
+    )
+
+    expect(required.sort()).toEqual([...NEEDS_NOTE].sort())
   })
 })

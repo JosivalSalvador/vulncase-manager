@@ -92,14 +92,17 @@ export function fetchFinding(
 
 // O status tem rota própria: é ela que confere se a transição é permitida (se
 // não for, 409) e grava o histórico.
+// A justificativa só vai quando existe: em algumas mudanças o back a exige,
+// nas outras ela é opcional.
 export function changeFindingStatus(
   projectId: string,
   findingId: string,
   status: FindingStatus,
+  note?: string,
 ) {
   return api<Finding>(`/projects/${projectId}/findings/${findingId}/status`, {
     method: "PATCH",
-    body: { status },
+    body: note ? { status, note } : { status },
   })
 }
 

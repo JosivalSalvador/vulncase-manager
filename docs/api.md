@@ -148,7 +148,7 @@ Corpo: `name` (2 a 120), `type` (`WEB`, `MOBILE`, `NETWORK` ou `CODE`) e `identi
 | `GET /:findingId` | Membro | Detalha o achado |
 | `PATCH /:findingId` | Membro com escrita | Edita o achado (não altera o status) |
 | `DELETE /:findingId` | Quem registrou, dono ou administrador, com escrita | Exclui o achado, com evidências e histórico |
-| `PATCH /:findingId/status` | Membro com escrita | Muda o status, respeitando as transições permitidas |
+| `PATCH /:findingId/status` | Membro com escrita | Muda o status, respeitando as transições permitidas. Algumas mudanças exigem justificativa |
 | `GET /:findingId/history` | Membro | Lista o histórico de status, do mais antigo ao mais novo, com paginação |
 
 **Filtros da listagem:** `severity`, `status`, `assigneeId`, `assetId`, `search` (no título), `overdue=true` (só os vencidos) e `staleDays=N` (só os abertos há mais de N dias, de 1 a 365). A ordem é da severidade mais grave para a menos grave e, dentro da mesma, os mais novos primeiro.
@@ -202,7 +202,13 @@ Os motivos possíveis são "Mesmo CVE", "Mesmo CWE" e "Título parecido". O avis
 
 **Mudança de status:** corpo `{ "status": "FIXED" }`. Os valores são `OPEN`, `IN_PROGRESS`, `FIXED`, `VERIFIED`, `ACCEPTED_RISK` e `FALSE_POSITIVE`. Uma transição não permitida (ou para o mesmo status) responde 409 listando as opções válidas. Se outra pessoa mudou o status entre a leitura e a gravação, a resposta também é 409. O mapa de transições está em [`arquitetura.md`](arquitetura.md).
 
-Cada item do histórico traz `fromStatus`, `toStatus`, `createdAt` e `changedBy`. O primeiro registro é a criação, com `fromStatus` nulo.
+**Justificativa:** o corpo aceita também `note`, de 5 a 1000 caracteres, sem os espaços das pontas. Ela é **obrigatória** ao fechar o achado sem corrigir (`ACCEPTED_RISK` ou `FALSE_POSITIVE`) e ao desfazer um fechamento (sair de `FIXED`, `VERIFIED`, `ACCEPTED_RISK` ou `FALSE_POSITIVE` de volta para `OPEN` ou `IN_PROGRESS`). Sem ela, a resposta é 400. Nas demais mudanças, ela é opcional.
+
+```json
+{ "status": "ACCEPTED_RISK", "note": "Risco baixo; revisar no próximo ciclo." }
+```
+
+Cada item do histórico traz `fromStatus`, `toStatus`, `note`, `createdAt` e `changedBy`. O primeiro registro é a criação, com `fromStatus` e `note` nulos.
 
 ## Evidências (`/projects/:projectId/findings/:findingId/evidence`)
 

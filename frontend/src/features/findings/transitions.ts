@@ -14,3 +14,17 @@ const ALLOWED_TRANSITIONS: Record<FindingStatus, FindingStatus[]> = {
 export function nextStatuses(status: FindingStatus): FindingStatus[] {
   return ALLOWED_TRANSITIONS[status]
 }
+
+const CLOSED: FindingStatus[] = [
+  "FIXED",
+  "VERIFIED",
+  "ACCEPTED_RISK",
+  "FALSE_POSITIVE",
+]
+
+// Espelha o noteRequired do back: fechar sem corrigir (risco aceito ou falso
+// positivo) ou desfazer um fechamento pede justificativa.
+export function noteRequired(from: FindingStatus, to: FindingStatus): boolean {
+  if (to === "ACCEPTED_RISK" || to === "FALSE_POSITIVE") return true
+  return CLOSED.includes(from) && (to === "OPEN" || to === "IN_PROGRESS")
+}

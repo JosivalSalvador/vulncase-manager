@@ -70,8 +70,15 @@ export function useChangeFindingStatus(projectId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: FindingStatus }) =>
-      changeFindingStatus(projectId, id, status),
+    mutationFn: ({
+      id,
+      status,
+      note,
+    }: {
+      id: string
+      status: FindingStatus
+      note?: string
+    }) => changeFindingStatus(projectId, id, status, note),
     onSuccess: () => refreshFindings(queryClient, projectId),
     // 409: a transição não vale mais (alguém mudou o status antes). Busca o
     // achado de novo para a tela mostrar o status de agora.

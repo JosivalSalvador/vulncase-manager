@@ -200,6 +200,20 @@ describe("findings api", () => {
     expect(url.pathname).toBe("/projects/p1/findings/f1")
   })
 
+  it("changeFindingStatus manda a justificativa junto, quando ela existe", async () => {
+    mockWrite(json({ ...finding, status: "ACCEPTED_RISK" }))
+
+    await changeFindingStatus(
+      "p1",
+      "f1",
+      "ACCEPTED_RISK",
+      "Risco baixo e controlado.",
+    )
+    expect(writeCall()).toMatchObject({
+      body: { status: "ACCEPTED_RISK", note: "Risco baixo e controlado." },
+    })
+  })
+
   it("changeFindingStatus faz PATCH na rota do status, só com o novo status", async () => {
     mockWrite(json({ ...finding, status: "IN_PROGRESS" }))
 

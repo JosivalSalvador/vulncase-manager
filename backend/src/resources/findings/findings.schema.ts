@@ -117,8 +117,11 @@ export const updateFindingSchema = z
     message: "Informe ao menos um campo para atualizar",
   })
 
+// A justificativa é opcional aqui; quando ela é obrigatória depende do status
+// de partida, então quem confere é o service (findings.transitions.ts).
 export const changeStatusSchema = z.object({
   status: findingStatusSchema,
+  note: z.string().trim().min(5).max(1000).optional(),
 })
 
 export const listHistoryQuerySchema = paginationSchema

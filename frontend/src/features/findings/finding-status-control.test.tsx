@@ -121,4 +121,98 @@ describe("FindingStatusControl", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
+
+  it("só mostra a justificativa depois de escolher o status", async () => {
+    const user = setup("IN_PROGRESS")
+
+    expect(screen.queryByLabelText(/Justificativa/)).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText("Novo status"), "FIXED")
+
+    // No caminho normal da correção, ela é opcional.
+    expect(screen.getByLabelText("Justificativa (opcional)")).not.toBeRequired()
+  })
+
+  it("aceitar o risco sem justificativa não chama a API", async () => {
+    const user = setup("OPEN")
+
+    await user.selectOptions(
+      screen.getByLabelText("Novo status"),
+      "ACCEPTED_RISK",
+    )
+    expect(screen.getByLabelText("Justificativa")).toBeRequired()
+    expect(
+      screen.getByText(/Obrigatória ao aceitar o risco/),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Mudar status" }))
+
+    expect(
+      screen.getByText("Explique o motivo desta mudança."),
+    ).toBeInTheDocument()
+    expect(patches()).toHaveLength(0)
+  })
+
+  it("só espaços ou texto curto demais também não passam", async () => {
+    const user = setup("FIXED")
+
+    await user.selectOptions(screen.getByLabelText("Novo status"), "OPEN")
+    const note = screen.getByLabelText("Justificativa")
+
+    await user.type(note, "    ")
+    await user.click(screen.getByRole("button", { name: "Mudar status" }))
+    expect(
+      screen.getByText("Explique o motivo desta mudança."),
+    ).toBeInTheDocument()
+
+    await user.type(note, "ok")
+    expect(
+      screen.queryByText("Explique o motivo desta mudança."),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Mudar status" }))
+    expect(
+      screen.getByText("Escreva pelo menos 5 caracteres."),
+    ).toBeInTheDocument()
+
+    expect(patches()).toHaveLength(0)
+  })
+
+  it("manda a justificativa, sem os espaços das pontas, e limpa tudo", async () => {
+    const user = setup("OPEN")
+    const select = screen.getByLabelText("Novo status")
+
+    await user.selectOptions(select, "FALSE_POSITIVE")
+    await user.type(
+      screen.getByLabelText("Justificativa"),
+      "  O proxy reverso já bloqueia.  ",
+    )
+    await user.click(screen.getByRole("button", { name: "Mudar status" }))
+
+    await waitFor(() => expect(select).toHaveValue(""))
+    expect(JSON.parse(String(patches()[0]?.[1]?.body))).toEqual({
+      status: "FALSE_POSITIVE",
+      note: "O proxy reverso já bloqueia.",
+    })
+    expect(screen.queryByLabelText(/Justificativa/)).not.toBeInTheDocument()
+  })
+
+  it("também manda a justificativa opcional, quando preenchida", async () => {
+    const user = setup("OPEN")
+
+    await user.selectOptions(
+      screen.getByLabelText("Novo status"),
+      "IN_PROGRESS",
+    )
+    await user.type(
+      screen.getByLabelText("Justificativa (opcional)"),
+      "Começando pela consulta do login.",
+    )
+    await user.click(screen.getByRole("button", { name: "Mudar status" }))
+
+    await waitFor(() => expect(patches()).toHaveLength(1))
+    expect(JSON.parse(String(patches()[0]?.[1]?.body))).toEqual({
+      status: "IN_PROGRESS",
+      note: "Começando pela consulta do login.",
+    })
+  })
 })

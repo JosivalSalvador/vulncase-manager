@@ -25,6 +25,10 @@ export interface NewFinding {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// Algumas mudanças exigem justificativa; nas outras ela é opcional, então
+// mandar sempre não muda o que estes testes conferem.
+const TEST_NOTE = "Justificativa usada nos testes."
+
 // Caminho do OPEN até cada status, respeitando as transições permitidas.
 const PATH_FROM_OPEN: Record<FindingStatus, FindingStatus[]> = {
   OPEN: [],
@@ -86,7 +90,7 @@ export async function addFinding(
     const changed: ApiResponse = await client.request(
       "PATCH",
       `/projects/${projectId}/findings/${findingId}/status`,
-      { body: { status }, csrf: true },
+      { body: { status, note: TEST_NOTE }, csrf: true },
     )
     if (changed.status !== 200) {
       throw new Error(

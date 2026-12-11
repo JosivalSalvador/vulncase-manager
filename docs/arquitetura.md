@@ -189,6 +189,8 @@ Os identificadores são UUIDs. Há índices nas consultas mais comuns (achados p
 
 Todo achado nasce como `OPEN` e só muda de status pelo endpoint próprio, que valida a transição e grava o histórico. A edição comum do achado não altera o status.
 
+Fechar um achado sem corrigir (`ACCEPTED_RISK` ou `FALSE_POSITIVE`) e desfazer um fechamento (voltar de `FIXED`, `VERIFIED`, `ACCEPTED_RISK` ou `FALSE_POSITIVE` para `OPEN` ou `IN_PROGRESS`) exigem uma justificativa, que fica gravada no histórico junto da mudança. São as decisões que alguém vai querer entender depois. A regra está em `noteRequired`, em `findings.transitions.ts`, e o front espelha a mesma regra para pedir o texto antes de enviar.
+
 ```mermaid
 stateDiagram-v2
     [*] --> OPEN

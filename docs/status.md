@@ -67,7 +67,7 @@ Um caminho que mostra a ferramenta funcionando de ponta a ponta. O `npm run seed
 
 1. **Dashboard geral.** Entrar como `ana@vulncase.test` (analista) e ver os números dos três projetos: severidade, status, vencidos e parados.
 2. **Painel de um projeto.** Abrir o *Portal do Aluno*: gráficos, resumo automático e download do relatório em CSV e em Markdown.
-3. **Ciclo de um achado.** Abrir um achado, ver o histórico e mudar o status: só aparecem as transições válidas.
+3. **Ciclo de um achado.** Abrir um achado, ver o histórico e mudar o status: só aparecem as transições válidas. Tentar marcar como risco aceito sem justificativa e ver o pedido do motivo; com o motivo, ele aparece no histórico.
 4. **Deduplicação e catálogo.** Registrar um achado com título parecido com um existente e ver o aviso de duplicata. Escolher a categoria OWASP e um CWE nas sugestões.
 5. **Evidência.** Enviar uma imagem ou um PDF e baixá-lo. Tentar enviar um SVG ou um HTML e ver o envio recusado.
 6. **Permissões.** Entrar como `carla@vulncase.test` (visualizador): só leitura, sem botões de escrita. Abrir o endereço de um projeto do qual a pessoa não é membro e ver o 404.

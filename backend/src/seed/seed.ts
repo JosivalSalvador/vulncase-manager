@@ -26,6 +26,7 @@ interface HistoryRow {
   changedById: string
   fromStatus: FindingStatus | null
   toStatus: FindingStatus
+  note: string | null
   createdAt: Date
 }
 
@@ -102,7 +103,13 @@ async function createFinding(
 
   // Primeiro a criação (de nada para OPEN), depois cada mudança de status.
   const history: HistoryRow[] = [
-    { changedById: reporterId, fromStatus: null, toStatus: "OPEN", createdAt },
+    {
+      changedById: reporterId,
+      fromStatus: null,
+      toStatus: "OPEN",
+      note: null,
+      createdAt,
+    },
   ]
   let previous: FindingStatus = "OPEN"
   for (const step of finding.steps) {
@@ -110,6 +117,7 @@ async function createFinding(
       changedById: idOf(ids, step.by),
       fromStatus: previous,
       toStatus: step.to,
+      note: step.note ?? null,
       createdAt: daysAgo(step.daysAgo),
     })
     previous = step.to
