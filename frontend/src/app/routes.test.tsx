@@ -33,9 +33,19 @@ function user(role: "ADMIN" | "ANALYST" | "VIEWER") {
   return { id: "1", email: "a@a.com", fullname: "Ana", role }
 }
 
-// Simula a resposta do GET /auth/me; as telas provisórias não chamam mais nada.
+// Simula a resposta do GET /auth/me. A página de usuários recebe uma lista
+// vazia; as outras telas destes testes não chamam mais nada.
 function respondMeWith(response: () => Response) {
-  fetchMock.mockImplementation(() => Promise.resolve(response()))
+  fetchMock.mockImplementation((input) =>
+    Promise.resolve(
+      new URL(input as string).pathname === "/users"
+        ? json({
+            data: [],
+            meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 },
+          })
+        : response(),
+    ),
+  )
 }
 
 function renderAt(path: string) {
