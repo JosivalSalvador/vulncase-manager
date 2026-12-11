@@ -112,7 +112,8 @@ describe("findings api", () => {
 
     await listFindings("p1", {
       severity: "HIGH",
-      status: "IN_PROGRESS",
+      status: ["OPEN", "IN_PROGRESS"],
+      owaspCategory: "A03:2021",
       assigneeId: "u2",
       assetId: "a1",
       search: "sql",
@@ -122,7 +123,8 @@ describe("findings api", () => {
 
     const { searchParams } = new URL(String(fetchMock.mock.calls[0]?.[0]))
     expect(searchParams.get("severity")).toBe("HIGH")
-    expect(searchParams.get("status")).toBe("IN_PROGRESS")
+    expect(searchParams.get("status")).toBe("OPEN,IN_PROGRESS")
+    expect(searchParams.get("owaspCategory")).toBe("A03:2021")
     expect(searchParams.get("assigneeId")).toBe("u2")
     expect(searchParams.get("assetId")).toBe("a1")
     expect(searchParams.get("search")).toBe("sql")

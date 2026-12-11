@@ -14,7 +14,10 @@ export type ListFindingsParams = {
   page?: number
   pageSize?: number
   severity?: Severity
-  status?: FindingStatus
+  // Um ou mais status (o back recebe separados por vírgula).
+  status?: readonly FindingStatus[]
+  // Ex.: "A01:2021".
+  owaspCategory?: string
   assigneeId?: string
   assetId?: string
   // Busca no título.
@@ -34,8 +37,10 @@ export function listFindings(
   params: ListFindingsParams,
   signal?: AbortSignal,
 ) {
+  const { status, ...rest } = params
+
   return api<Paginated<Finding>>(`/projects/${projectId}/findings`, {
-    query: params,
+    query: { ...rest, status: status?.join(",") },
     signal,
   })
 }

@@ -1,6 +1,6 @@
 import { FormSelect } from "@/components/form-select"
 
-import { STALE_OPTIONS } from "./filters"
+import { STALE_OPTIONS, STATUS_GROUPS } from "./filters"
 import {
   SEVERITIES,
   STATUSES,
@@ -8,16 +8,25 @@ import {
   type Severity,
 } from "./labels"
 
-export type FilterKey = "severity" | "status" | "overdue" | "stale" | "archived"
+export type FilterKey =
+  "severity" | "status" | "overdue" | "stale" | "archived" | "owasp"
 
 type FindingFiltersProps = {
   severity: Severity | undefined
-  status: FindingStatus | undefined
+  // Um status ou um grupo deles (ex.: pendentes), vindos da URL.
+  status: readonly FindingStatus[] | undefined
   overdue: boolean
   staleDays: number | undefined
   archived: boolean
   // Valor vazio (undefined) tira o filtro.
   onChange: (key: FilterKey, value: string | undefined) => void
+}
+
+// O valor do <select> é a lista separada por vírgula, igual à da URL.
+function statusLabel(status: readonly FindingStatus[]): string {
+  return status
+    .map((value) => STATUSES.find((item) => item.value === value)?.label)
+    .join(" ou ")
 }
 
 export function FindingFilters({
@@ -28,6 +37,12 @@ export function FindingFilters({
   archived,
   onChange,
 }: FindingFiltersProps) {
+  const statusValue = status?.join(",") ?? ""
+  const isKnownStatus =
+    statusValue === "" ||
+    STATUSES.some((item) => item.value === statusValue) ||
+    STATUS_GROUPS.some((group) => group.value === statusValue)
+
   return (
     <>
       <div className="w-44">
@@ -46,20 +61,32 @@ export function FindingFilters({
           ))}
         </FormSelect>
       </div>
-      <div className="w-44">
+      <div className="w-52">
         <FormSelect
           label="Status"
-          value={status ?? ""}
+          value={statusValue}
           onChange={(event) =>
             onChange("status", event.target.value || undefined)
           }
         >
           <option value="">Todos</option>
-          {STATUSES.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
+          <optgroup label="Grupos">
+            {STATUS_GROUPS.map((group) => (
+              <option key={group.value} value={group.value}>
+                {group.label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Status">
+            {STATUSES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </optgroup>
+          {!isKnownStatus && status && (
+            <option value={statusValue}>{statusLabel(status)}</option>
+          )}
         </FormSelect>
       </div>
       <div className="w-44">
