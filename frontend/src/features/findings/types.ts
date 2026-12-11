@@ -30,6 +30,11 @@ export type Finding = {
   asset: FindingAsset | null
   assignee: FindingPerson | null
   reporter: FindingPerson
+  // Arquivado em vez de excluído. Tudo null enquanto o achado está ativo.
+  archivedAt: string | null
+  archivedById: string | null
+  archiveReason: string | null
+  archivedBy: FindingPerson | null
 }
 
 // Corpo do POST e do PATCH (o formulário manda todos os campos). O status não
@@ -65,13 +70,19 @@ export type CreatedFinding = Finding & {
   possibleDuplicates: PossibleDuplicate[]
 }
 
+// O que a linha do histórico registra. Arquivar e restaurar não mudam o
+// status: nessas linhas, fromStatus e toStatus são iguais.
+export type HistoryAction = "STATUS_CHANGE" | "ARCHIVED" | "RESTORED"
+
 // Uma linha do histórico de status. fromStatus nulo marca a criação do achado.
 export type FindingHistoryEntry = {
   id: string
   findingId: string
+  action: HistoryAction
   fromStatus: FindingStatus | null
   toStatus: FindingStatus
-  // Por que a mudança foi feita. null quando não houve justificativa.
+  // Por que a mudança foi feita (ou o motivo do arquivamento). null quando
+  // não houve justificativa.
   note: string | null
   changedById: string
   createdAt: string

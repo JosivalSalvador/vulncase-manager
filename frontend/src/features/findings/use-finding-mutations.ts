@@ -8,15 +8,17 @@ import { ApiError } from "@/lib/api-error"
 import { queryKeys } from "@/lib/query-keys"
 
 import {
+  archiveFinding,
   changeFindingStatus,
   createFinding,
   deleteFinding,
+  restoreFinding,
   updateFinding,
 } from "./api"
 import type { FindingStatus } from "./labels"
 import type { FindingBody } from "./types"
 
-// Criar, editar, mudar o status e excluir mudam as listas de achados, os
+// Criar, editar, mudar o status, arquivar, restaurar e excluir mudam as listas de achados, os
 // números do projeto (painel e resumo) e o dashboard geral.
 function refreshFindings(
   queryClient: QueryClient,
@@ -63,6 +65,26 @@ export function useDeleteFinding(projectId: string) {
   return useMutation({
     mutationFn: (id: string) => deleteFinding(projectId, id),
     onSuccess: (_data, id) => refreshFindings(queryClient, projectId, id),
+  })
+}
+
+export function useArchiveFinding(projectId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      archiveFinding(projectId, id, reason),
+    onSuccess: () => refreshFindings(queryClient, projectId),
+  })
+}
+
+export function useRestoreFinding(projectId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      restoreFinding(projectId, id, note),
+    onSuccess: () => refreshFindings(queryClient, projectId),
   })
 }
 
