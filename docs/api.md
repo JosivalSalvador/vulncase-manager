@@ -147,11 +147,13 @@ Corpo: `name` (2 a 120), `type` (`WEB`, `MOBILE`, `NETWORK` ou `CODE`) e `identi
 | `GET /duplicates` | Membro | Procura possíveis duplicatas de um achado que ainda vai ser registrado |
 | `GET /:findingId` | Membro | Detalha o achado |
 | `PATCH /:findingId` | Membro com escrita | Edita o achado (não altera o status) |
-| `DELETE /:findingId` | Quem registrou, dono ou administrador, com escrita | Exclui o achado, com evidências e histórico |
+| `POST /:findingId/archive` | Quem registrou, dono ou administrador, com escrita | Arquiva o achado, com um motivo. Ele sai das listas e dos números, mas guarda histórico e evidências |
+| `POST /:findingId/restore` | Quem registrou, dono ou administrador, com escrita | Restaura um achado arquivado |
+| `DELETE /:findingId` | Administrador | Exclui o achado de vez, com evidências e histórico. No dia a dia, arquive |
 | `PATCH /:findingId/status` | Membro com escrita | Muda o status, respeitando as transições permitidas. Algumas mudanças exigem justificativa |
 | `GET /:findingId/history` | Membro | Lista o histórico de status, do mais antigo ao mais novo, com paginação |
 
-**Filtros da listagem:** `severity`, `status`, `assigneeId`, `assetId`, `search` (no título), `overdue=true` (só os vencidos) e `staleDays=N` (só os abertos há mais de N dias, de 1 a 365). A ordem é da severidade mais grave para a menos grave e, dentro da mesma, os mais novos primeiro.
+**Filtros da listagem:** `severity`, `status`, `assigneeId`, `assetId`, `search` (no título), `overdue=true` (só os vencidos) e `staleDays=N` (só os abertos há mais de N dias, de 1 a 365) e `archived=true` (só os arquivados; sem ele, a lista traz só os ativos). A ordem é da severidade mais grave para a menos grave e, dentro da mesma, os mais novos primeiro.
 
 **Corpo de criação:**
 
@@ -208,7 +210,15 @@ Os motivos possíveis são "Mesmo CVE", "Mesmo CWE" e "Título parecido". O avis
 { "status": "ACCEPTED_RISK", "note": "Risco baixo; revisar no próximo ciclo." }
 ```
 
-Cada item do histórico traz `fromStatus`, `toStatus`, `note`, `createdAt` e `changedBy`. O primeiro registro é a criação, com `fromStatus` e `note` nulos.
+Cada item do histórico traz `action`, `fromStatus`, `toStatus`, `note`, `createdAt` e `changedBy`. O primeiro registro é a criação, com `fromStatus` e `note` nulos. `action` é `STATUS_CHANGE` nas mudanças de status, e `ARCHIVED` ou `RESTORED` no arquivamento e na restauração; nesses dois, `fromStatus` e `toStatus` são iguais, porque o status não muda.
+
+**Arquivamento.** Em vez de excluir, quem registrou o achado, o dono do projeto ou um administrador arquiva, com o corpo `{ "reason": "Registro repetido do XSS da busca." }` (de 5 a 1000 caracteres, obrigatório). O achado arquivado:
+
+- some da listagem padrão, das estatísticas, do relatório, do resumo e da busca de duplicatas;
+- continua acessível em `GET /:findingId` e em `GET /?archived=true`, com `archivedAt`, `archiveReason` e `archivedBy`;
+- não aceita edição, mudança de status nem evidências novas ou excluídas (409) até ser restaurado.
+
+Restaurar (`POST /:findingId/restore`) aceita um comentário opcional, `{ "note": "..." }`, e devolve o achado às listas com o mesmo status de antes. Arquivar duas vezes, ou restaurar um achado ativo, responde 409. Os dois ficam registrados no histórico.
 
 ## Evidências (`/projects/:projectId/findings/:findingId/evidence`)
 
