@@ -150,7 +150,8 @@ O `npm run test:coverage` mede a cobertura e gera um relatório em HTML em `cove
 O front é uma SPA, e toda decisão de segurança que importa fica na API. Mesmo assim, ele segue regras próprias:
 
 - nenhuma credencial no navegador além do cookie `httpOnly` da sessão;
-- texto do usuário sempre como texto: o React escapa o conteúdo, e o projeto não usa `dangerouslySetInnerHTML` nem monta HTML a partir de dados da API;
+- texto do usuário sempre como texto: o React escapa o conteúdo, e o projeto não usa `dangerouslySetInnerHTML` nem monta HTML a partir de dados da API. O ESLint barra `dangerouslySetInnerHTML`, `innerHTML`, `eval` e `new Function`;
+- o zod roda sem o atalho que usa `new Function` (`src/lib/zod-config.ts`): a CSP não aceita `eval`, e sem isso o navegador registraria uma violação a cada abertura do app;
 - as rotas protegidas e os `permissions.ts` são experiência de uso, não proteção: se o front errar, a API recusa;
 - o que fica guardado no navegador é só a preferência de tema (`vulncase-theme`, no `localStorage`) e se o menu lateral está aberto (cookie `sidebar_state`, do componente do shadcn), e nenhum dos dois tem dado sensível;
 - as dependências são auditadas na CI (`npm audit` e revisão de dependências) e atualizadas pelo Dependabot.
