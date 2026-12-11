@@ -280,11 +280,7 @@ describe("o achado arquivado", (): void => {
   it("não aceita edição, mudança de status nem evidência nova", async (): Promise<void> => {
     const calls: [string, string, unknown][] = [
       ["PATCH", findingUrl(archivedId), { title: "Título trocado" }],
-      [
-        "PATCH",
-        `${findingUrl(archivedId)}/status`,
-        { status: "IN_PROGRESS" },
-      ],
+      ["PATCH", `${findingUrl(archivedId)}/status`, { status: "IN_PROGRESS" }],
     ]
 
     for (const [method, path, body] of calls) {

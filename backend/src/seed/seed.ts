@@ -1,9 +1,6 @@
 import bcrypt from "bcryptjs"
 
-import type {
-  FindingStatus,
-  HistoryAction,
-} from "../generated/prisma/enums.js"
+import type { FindingStatus, HistoryAction } from "../generated/prisma/enums.js"
 import { prisma } from "../lib/prisma.js"
 import { removeFiles, saveFile } from "../lib/storage.js"
 import { daysAgo, startOfToday } from "../utils/dates.js"
