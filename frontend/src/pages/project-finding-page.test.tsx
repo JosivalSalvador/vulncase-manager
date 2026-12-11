@@ -128,6 +128,7 @@ function setup({
     if (init?.method === "DELETE") {
       return Promise.resolve(new Response(null, { status: 204 }))
     }
+    if (init?.method === "POST") return Promise.resolve(json(shown))
     if (pathname === "/projects/p1/findings/f1" && findingResponse) {
       return Promise.resolve(findingResponse)
     }
@@ -268,7 +269,7 @@ describe("ações no detalhe", () => {
       screen.queryByRole("button", { name: "Editar" }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole("button", { name: "Excluir" }),
+      screen.queryByRole("button", { name: "Excluir de vez" }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "Mudar status" }),
@@ -297,7 +298,7 @@ describe("ações no detalhe", () => {
 
     expect(await screen.findByRole("button", { name: "Editar" })).toBeVisible()
     expect(
-      screen.queryByRole("button", { name: "Excluir" }),
+      screen.queryByRole("button", { name: "Arquivar" }),
     ).not.toBeInTheDocument()
   })
 
@@ -312,13 +313,15 @@ describe("ações no detalhe", () => {
     expect(form.getByLabelText("Severidade")).toHaveValue("HIGH")
   })
 
-  it("excluir confirma, apaga e volta para a lista sem buscar o achado de novo", async () => {
-    setup()
+  it("ADMIN exclui de vez: confirma, apaga e volta para a lista sem buscar o achado de novo", async () => {
+    setup({ role: "ADMIN" })
     const { router, user } = renderAt(detailPath)
 
-    await user.click(await screen.findByRole("button", { name: "Excluir" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Excluir de vez" }),
+    )
     const dialog = within(await screen.findByRole("alertdialog"))
-    await user.click(dialog.getByRole("button", { name: "Excluir" }))
+    await user.click(dialog.getByRole("button", { name: "Excluir de vez" }))
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/projects/p1/findings"),
@@ -331,10 +334,12 @@ describe("ações no detalhe", () => {
   })
 
   it("cancelar a exclusão fica na página", async () => {
-    setup()
+    setup({ role: "ADMIN" })
     const { router, user } = renderAt(detailPath)
 
-    await user.click(await screen.findByRole("button", { name: "Excluir" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Excluir de vez" }),
+    )
     const dialog = within(await screen.findByRole("alertdialog"))
     await user.click(dialog.getByRole("button", { name: "Cancelar" }))
 
@@ -342,5 +347,51 @@ describe("ações no detalhe", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
     )
     expect(router.state.location.pathname).toBe(detailPath)
+  })
+})
+
+describe("arquivamento no detalhe", () => {
+  const archived = {
+    ...finding,
+    archivedAt: "2026-12-01T12:00:00.000Z",
+    archivedById: "1",
+    archiveReason: "Registro repetido do XSS da busca.",
+    archivedBy: { id: "1", fullname: "Ana Ribeiro" },
+  }
+
+  it("quem registrou arquiva, mas não exclui de vez", async () => {
+    setup()
+    const { user } = renderAt(detailPath)
+
+    await user.click(await screen.findByRole("button", { name: "Arquivar" }))
+    expect(
+      screen.queryByRole("button", { name: "Excluir de vez" }),
+    ).not.toBeInTheDocument()
+
+    const dialog = within(await screen.findByRole("alertdialog"))
+    await user.type(dialog.getByLabelText("Motivo"), "Fora do escopo.")
+    await user.click(dialog.getByRole("button", { name: "Arquivar" }))
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) =>
+            init?.method === "POST" &&
+            new URL(input as string).pathname === `${detailPath}/archive`,
+        ),
+      ).toBe(true),
+    )
+  })
+
+  it("achado arquivado mostra o motivo, só deixa restaurar e esconde o status", async () => {
+    setup({ shown: archived })
+    renderAt(detailPath)
+
+    expect(await screen.findByText("Achado arquivado")).toBeVisible()
+    expect(screen.getByText(archived.archiveReason)).toBeVisible()
+    expect(screen.getByRole("button", { name: "Restaurar" })).toBeVisible()
+    for (const name of ["Editar", "Arquivar", "Mudar status"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
   })
 })

@@ -68,7 +68,9 @@ function setup({ role = "ANALYST", ownerId = "1" } = {}) {
   fetchMock.mockImplementation((input, init) => {
     const { pathname } = new URL(input as string)
 
-    if (init?.method === "PATCH") return Promise.resolve(json(finding))
+    if (init?.method === "PATCH" || init?.method === "POST") {
+      return Promise.resolve(json(finding))
+    }
     if (init?.method === "DELETE") {
       return Promise.resolve(new Response(null, { status: 204 }))
     }
@@ -77,7 +79,7 @@ function setup({ role = "ANALYST", ownerId = "1" } = {}) {
   })
 }
 
-function calls(method: "PATCH" | "DELETE") {
+function calls(method: "PATCH" | "DELETE" | "POST") {
   return fetchMock.mock.calls.filter(([, init]) => init?.method === method)
 }
 
@@ -99,6 +101,12 @@ function renderPage() {
 
 const editName = `Editar ${finding.title}`
 const deleteName = `Excluir ${finding.title}`
+const archiveName = `Arquivar ${finding.title}`
+const restoreName = `Restaurar ${finding.title}`
+
+function bodyOf(call: Parameters<typeof fetch> | undefined) {
+  return JSON.parse(String(call?.[1]?.body)) as unknown
+}
 
 beforeEach(() => {
   vi.stubEnv("VITE_API_URL", "http://api.test")
@@ -141,19 +149,50 @@ describe("editar achado", () => {
   })
 })
 
-describe("excluir achado", () => {
-  it("o dono do projeto confirma e exclui", async () => {
+describe("arquivar e excluir achado", () => {
+  it("o dono do projeto arquiva com um motivo", async () => {
     setup()
     const user = renderPage()
 
-    await user.click(await screen.findByRole("button", { name: deleteName }))
+    await user.click(await screen.findByRole("button", { name: archiveName }))
     const dialog = within(await screen.findByRole("alertdialog"))
-    await user.click(dialog.getByRole("button", { name: "Excluir" }))
+    await user.type(dialog.getByLabelText("Motivo"), "Registro repetido.")
+    await user.click(dialog.getByRole("button", { name: "Arquivar" }))
 
-    await waitFor(() => expect(calls("DELETE")).toHaveLength(1))
-    expect(new URL(calls("DELETE")[0]?.[0] as string).pathname).toBe(
-      "/projects/p1/findings/f1",
+    await waitFor(() => expect(calls("POST")).toHaveLength(1))
+    const [call] = calls("POST")
+    expect(new URL(call?.[0] as string).pathname).toBe(
+      "/projects/p1/findings/f1/archive",
     )
+    expect(bodyOf(call)).toEqual({ reason: "Registro repetido." })
+  })
+
+  it("não arquiva sem motivo", async () => {
+    setup()
+    const user = renderPage()
+
+    await user.click(await screen.findByRole("button", { name: archiveName }))
+    const dialog = within(await screen.findByRole("alertdialog"))
+    await user.click(dialog.getByRole("button", { name: "Arquivar" }))
+
+    expect(
+      await dialog.findByText(
+        "Explique por que o achado está sendo arquivado.",
+      ),
+    ).toBeVisible()
+    expect(calls("POST")).toHaveLength(0)
+  })
+
+  it("o dono do projeto não exclui de vez: só arquiva", async () => {
+    setup()
+    renderPage()
+
+    expect(
+      await screen.findByRole("button", { name: archiveName }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole("button", { name: deleteName }),
+    ).not.toBeInTheDocument()
   })
 
   it("analista que não registrou nem é dono só edita", async () => {
@@ -162,17 +201,25 @@ describe("excluir achado", () => {
 
     expect(await screen.findByRole("button", { name: editName })).toBeVisible()
     expect(
+      screen.queryByRole("button", { name: archiveName }),
+    ).not.toBeInTheDocument()
+    expect(
       screen.queryByRole("button", { name: deleteName }),
     ).not.toBeInTheDocument()
   })
 
-  it("ADMIN exclui mesmo sem ser dono", async () => {
+  it("ADMIN confirma e exclui de vez", async () => {
     setup({ role: "ADMIN", ownerId: "9" })
-    renderPage()
+    const user = renderPage()
 
-    expect(
-      await screen.findByRole("button", { name: deleteName }),
-    ).toBeVisible()
+    await user.click(await screen.findByRole("button", { name: deleteName }))
+    const dialog = within(await screen.findByRole("alertdialog"))
+    await user.click(dialog.getByRole("button", { name: "Excluir de vez" }))
+
+    await waitFor(() => expect(calls("DELETE")).toHaveLength(1))
+    expect(new URL(calls("DELETE")[0]?.[0] as string).pathname).toBe(
+      "/projects/p1/findings/f1",
+    )
   })
 
   it("leitor não tem ações", async () => {
@@ -180,11 +227,58 @@ describe("excluir achado", () => {
     renderPage()
 
     expect(await screen.findByText(finding.title)).toBeVisible()
+    for (const name of [editName, archiveName, deleteName]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+    }
+  })
+})
+
+describe("achados arquivados", () => {
+  const archived = {
+    ...finding,
+    archivedAt: "2026-12-01T12:00:00.000Z",
+    archivedById: "1",
+    archiveReason: "Registro repetido.",
+    archivedBy: { id: "1", fullname: "Ana" },
+  }
+
+  function setupArchived() {
+    setup()
+    const base = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((input, init) => {
+      const url = new URL(input as string)
+      if (
+        url.pathname === "/projects/p1/findings" &&
+        url.searchParams.get("archived") === "true"
+      ) {
+        return Promise.resolve(json(pageOf([archived])))
+      }
+      return base ? base(input, init) : Promise.reject(new Error("sem mock"))
+    })
+  }
+
+  it("o filtro pede só os arquivados, e o arquivado só se restaura", async () => {
+    setupArchived()
+    const user = renderPage()
+
+    await user.click(await screen.findByLabelText("Só arquivados"))
+
+    expect(
+      await screen.findByRole("heading", { name: "Achados arquivados" }),
+    ).toBeVisible()
+    await user.click(await screen.findByRole("button", { name: restoreName }))
     expect(
       screen.queryByRole("button", { name: editName }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole("button", { name: deleteName }),
-    ).not.toBeInTheDocument()
+
+    const dialog = within(await screen.findByRole("alertdialog"))
+    await user.click(dialog.getByRole("button", { name: "Restaurar" }))
+
+    await waitFor(() => expect(calls("POST")).toHaveLength(1))
+    const [call] = calls("POST")
+    expect(new URL(call?.[0] as string).pathname).toBe(
+      "/projects/p1/findings/f1/restore",
+    )
+    expect(bodyOf(call)).toEqual({})
   })
 })
