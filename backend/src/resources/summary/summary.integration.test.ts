@@ -159,7 +159,9 @@ describe("GET /projects/:id/summary", (): void => {
 
     expect(Object.keys(summary).sort()).toEqual([
       "generatedOn",
+      "highlights",
       "numbers",
+      "priorities",
       "staleDays",
       "text",
     ])
@@ -180,6 +182,29 @@ describe("GET /projects/:id/summary", (): void => {
       PRIORITIES,
       "Categorias OWASP mais frequentes: A01:2021 (2), A03:2021 (2).",
     ])
+  })
+
+  it("a lista de prioridades segue a mesma ordem do texto", async (): Promise<void> => {
+    const summary = await summaryOf(projectId)
+    const priorities = summary["priorities"] as Array<Record<string, unknown>>
+    const textLines = PRIORITIES.split("\n").slice(1)
+
+    expect(priorities.length).toBeGreaterThanOrEqual(textLines.length)
+    textLines.forEach((line, index) => {
+      expect(line).toContain(String(priorities[index]?.["title"]))
+    })
+    for (const item of priorities) {
+      expect(Object.keys(item).sort()).toEqual([
+        "assigneeName",
+        "dueDate",
+        "id",
+        "overdue",
+        "severity",
+        "stale",
+        "status",
+        "title",
+      ])
+    }
   })
 
   it("os números são os mesmos do dashboard", async (): Promise<void> => {

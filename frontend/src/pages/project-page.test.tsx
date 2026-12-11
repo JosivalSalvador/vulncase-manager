@@ -42,6 +42,7 @@ const stats = {
     { category: "A03:2021", count: 4 },
     { category: "A01:2025", count: 1 },
   ],
+  openByOwasp: [{ category: "A03:2021", count: 3 }],
 }
 const catalog = {
   data: [
@@ -62,6 +63,40 @@ const summary = {
     "Entre os abertos: 1 crítico, 2 altos e 3 médios.",
     "Para tratar primeiro:\n1. Crítica: Injeção de SQL no login (vencido)\n2. Alta: Cookie sem Secure",
   ].join("\n\n"),
+  priorities: [
+    {
+      id: "f1",
+      title: "Injeção de SQL no login",
+      severity: "CRITICAL",
+      status: "IN_PROGRESS",
+      overdue: true,
+      stale: true,
+      dueDate: "2026-11-01",
+      assigneeName: "Bruno Lima",
+    },
+    {
+      id: "f2",
+      title: "Cookie sem Secure",
+      severity: "HIGH",
+      status: "OPEN",
+      overdue: false,
+      stale: false,
+      dueDate: null,
+      assigneeName: null,
+    },
+  ],
+  highlights: [
+    {
+      kind: "SEVERE_CONCENTRATION",
+      count: 3,
+      text: "3 de 6 pendentes são de severidade crítica ou alta.",
+    },
+    {
+      kind: "AWAITING_VERIFICATION",
+      count: 1,
+      text: "1 achado corrigido aguarda verificação.",
+    },
+  ],
 }
 
 function json(body: unknown, status = 200) {
@@ -114,82 +149,72 @@ beforeEach(() => {
   resetCsrfToken()
 })
 
+function itemsOf(list: HTMLElement): (string | null)[] {
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent)
+}
+
 afterEach(() => {
   fetchMock.mockReset()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
 
-describe("painel do projeto", () => {
-  it("mostra o projeto, os cartões e as contagens em texto", async () => {
+describe("cabeçalho e navegação", () => {
+  it("mostra o projeto, o identificador e as abas, com a atual marcada", async () => {
     respond()
 
     renderAt("/projects/p1")
 
     expect(
-      await screen.findByRole("heading", { name: "Portal RH" }),
+      await screen.findByRole("heading", { level: 1, name: "Portal RH" }),
     ).toBeInTheDocument()
     expect(screen.getByText("Intranet do RH")).toBeInTheDocument()
-    expect(
-      await screen.findByText("Críticos abertos", { selector: "dt" }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText("Críticos abertos", { selector: "dt" }).parentElement,
-    ).toHaveTextContent("Críticos abertos1")
-    expect(
-      screen.getByText("Vencidos", { selector: "dt" }).parentElement,
-    ).toHaveTextContent("Vencidos2")
+    expect(screen.getByText("PR")).toBeInTheDocument()
 
-    const severity = screen.getByRole("list", { name: "Por severidade" })
+    const tabs = screen.getByRole("navigation", { name: "Seções do projeto" })
     expect(
-      within(severity)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Crítica2", "Alta3", "Média4", "Baixa0", "Informativa0"])
-  })
-
-  it("mostra as categorias OWASP com o nome em português", async () => {
-    respond()
-
-    renderAt("/projects/p1")
-
-    const owasp = await screen.findByRole("list", {
-      name: "Por categoria OWASP",
-    })
-    await vi.waitFor(() =>
-      expect(
-        within(owasp)
-          .getAllByRole("listitem")
-          .map((item) => item.textContent),
-      ).toEqual([
-        "A03:2021 · Injeção4",
-        "A01:2025 · Quebra de Controle de Acesso1",
-      ]),
+      within(tabs).getByRole("link", { name: "Visão geral" }),
+    ).toHaveAttribute("aria-current", "page")
+    expect(within(tabs).getByRole("link", { name: "Achados" })).toHaveAttribute(
+      "href",
+      "/projects/p1/findings",
     )
+    expect(within(tabs).getByRole("link", { name: "Ativos" })).toHaveAttribute(
+      "href",
+      "/projects/p1/assets",
+    )
+    expect(within(tabs).getByRole("link", { name: "Membros" })).toHaveAttribute(
+      "href",
+      "/projects/p1/members",
+    )
+    expect(
+      screen.getByRole("link", { name: "Voltar para projetos" }),
+    ).toHaveAttribute("href", "/projects")
   })
 
-  it("mostra só o código quando o catálogo falha, sem alerta", async () => {
-    respond({ catalog: () => json({ error: "Sem permissão" }, 403) })
+  it("agrupa o relatório em Markdown e em CSV no menu de exportar", async () => {
+    respond()
+    const user = userEvent.setup()
 
     renderAt("/projects/p1")
 
-    expect(await screen.findByText("A03:2021")).toBeInTheDocument()
+    await user.click(
+      await screen.findByRole("button", { name: "Exportar relatório" }),
+    )
+
+    const markdown = await screen.findByRole("menuitem", {
+      name: "Relatório em Markdown",
+    })
+    expect(markdown).toHaveAttribute(
+      "href",
+      "http://api.test/projects/p1/report?format=md",
+    )
+    expect(markdown).toHaveAttribute("target", "_blank")
     expect(
-      within(
-        screen.getByRole("list", { name: "Por categoria OWASP" }),
-      ).queryByText(/Injeção/),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  })
-
-  it("avisa quando nenhum achado tem categoria OWASP", async () => {
-    respond({ stats: () => json({ ...stats, byOwasp: [] }) })
-
-    renderAt("/projects/p1")
-
-    expect(
-      await screen.findByText("Nenhum achado com categoria OWASP."),
-    ).toBeInTheDocument()
+      screen.getByRole("menuitem", { name: "Relatório em CSV" }),
+    ).toHaveAttribute("href", "http://api.test/projects/p1/report?format=csv")
   })
 
   it("mostra o erro e o caminho de volta quando o projeto não abre", async () => {
@@ -197,12 +222,119 @@ describe("painel do projeto", () => {
 
     renderAt("/projects/p1")
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Projeto não encontrado",
+    expect(await screen.findByText("Projeto não encontrado")).toHaveAttribute(
+      "role",
+      "alert",
     )
     expect(
       screen.getByRole("link", { name: "Voltar para os projetos" }),
     ).toHaveAttribute("href", "/projects")
+  })
+})
+
+describe("indicadores e gráficos", () => {
+  it("usa os mesmos indicadores do dashboard, levando à lista filtrada", async () => {
+    respond()
+
+    renderAt("/projects/p1")
+
+    const kpis = await screen.findByRole("list", { name: "Indicadores" })
+    expect(
+      within(kpis).getByRole("link", { name: /Críticos pendentes\s*1/ }),
+    ).toHaveAttribute(
+      "href",
+      "/projects/p1/findings?severity=CRITICAL&status=OPEN%2CIN_PROGRESS",
+    )
+    expect(
+      within(kpis).getByRole("link", {
+        name: /Parados há mais de 30 dias\s*1/,
+      }),
+    ).toHaveAttribute("href", "/projects/p1/findings?stale=30")
+  })
+
+  it("severidade dos pendentes e fluxo levam aos achados filtrados", async () => {
+    respond()
+
+    renderAt("/projects/p1")
+
+    const severity = await screen.findByRole("list", {
+      name: "Severidade dos pendentes",
+    })
+    expect(itemsOf(severity)).toEqual([
+      "Crítica1",
+      "Alta2",
+      "Média3",
+      "Baixa0",
+      "Informativa0",
+    ])
+    expect(
+      within(severity).getByRole("link", { name: "Alta" }),
+    ).toHaveAttribute(
+      "href",
+      "/projects/p1/findings?severity=HIGH&status=OPEN%2CIN_PROGRESS",
+    )
+
+    const flow = screen.getByRole("list", {
+      name: "Etapas do fluxo de resolução",
+    })
+    expect(
+      within(flow).getByRole("link", { name: /Aguardando verificação/ }),
+    ).toHaveAttribute("href", "/projects/p1/findings?status=FIXED")
+    expect(
+      within(flow).getByRole("link", { name: /Encerrado/ }),
+    ).toHaveAttribute(
+      "href",
+      "/projects/p1/findings?status=VERIFIED%2CACCEPTED_RISK%2CFALSE_POSITIVE",
+    )
+    expect(
+      within(flow).getByRole("link", { name: "Risco aceito" }),
+    ).toHaveAttribute("href", "/projects/p1/findings?status=ACCEPTED_RISK")
+    // Aberto + Em correção = o mesmo número do indicador de pendentes.
+    expect(
+      screen.getByRole("link", { name: "Pendentes de correção" }).parentElement,
+    ).toHaveTextContent("Pendentes de correção6")
+  })
+
+  it("mostra só as categorias OWASP dos pendentes, com o nome", async () => {
+    respond()
+
+    renderAt("/projects/p1")
+
+    const owasp = await screen.findByRole("list", {
+      name: "Categorias OWASP dos pendentes",
+    })
+    await vi.waitFor(() =>
+      expect(itemsOf(owasp)).toEqual(["A03:2021 · Injeção3"]),
+    )
+    expect(within(owasp).getByRole("link")).toHaveAttribute(
+      "href",
+      "/projects/p1/findings?status=OPEN%2CIN_PROGRESS&owasp=A03%3A2021",
+    )
+    expect(
+      screen.queryByRole("button", { name: "Todos os achados" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("mostra só o código quando o catálogo falha, sem alerta", async () => {
+    respond({ catalog: () => json({ error: "Sem permissão" }, 403) })
+
+    renderAt("/projects/p1")
+
+    const owasp = await screen.findByRole("list", {
+      name: "Categorias OWASP dos pendentes",
+    })
+    expect(itemsOf(owasp)).toEqual(["A03:20213"])
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("avisa quando nenhum pendente tem categoria OWASP", async () => {
+    respond({ stats: () => json({ ...stats, openByOwasp: [] }) })
+
+    renderAt("/projects/p1")
+
+    expect(
+      await screen.findByText("Nenhum achado pendente com categoria OWASP."),
+    ).toBeInTheDocument()
   })
 
   it("mostra o erro dos números e permite tentar de novo", async () => {
@@ -218,60 +350,54 @@ describe("painel do projeto", () => {
     )
 
     expect(
-      await screen.findByRole("list", { name: "Por status" }),
+      await screen.findByRole("list", { name: "Indicadores" }),
     ).toBeInTheDocument()
-  })
-
-  it("leva para os achados do projeto", async () => {
-    respond()
-
-    renderAt("/projects/p1")
-
-    expect(
-      await screen.findByRole("link", { name: "Achados" }),
-    ).toHaveAttribute("href", "/projects/p1/findings")
-  })
-
-  it("leva para os ativos do projeto", async () => {
-    respond()
-
-    renderAt("/projects/p1")
-
-    expect(await screen.findByRole("link", { name: "Ativos" })).toHaveAttribute(
-      "href",
-      "/projects/p1/assets",
-    )
-  })
-
-  it("leva para os membros do projeto", async () => {
-    respond()
-
-    renderAt("/projects/p1")
-
-    expect(
-      await screen.findByRole("link", { name: "Membros" }),
-    ).toHaveAttribute("href", "/projects/p1/members")
   })
 })
 
-describe("resumo e relatório", () => {
-  it("mostra o resumo em parágrafos, mantendo a lista numerada", async () => {
+describe("prioridades do resumo automático", () => {
+  it("lista os achados prioritários com todas as condições de cada um", async () => {
     respond()
 
     renderAt("/projects/p1")
 
+    const list = await screen.findByRole("list", {
+      name: "Achados prioritários",
+    })
+    expect(itemsOf(list)).toEqual([
+      "1Injeção de SQL no loginCríticaEm correçãoVencidoParado há 30+ diasResponsável: Bruno Lima",
+      "2Cookie sem SecureAltaAbertoSem responsável",
+    ])
     expect(
-      await screen.findByText(
-        "O projeto Portal RH tem 9 achados no total, e 6 continuam abertos.",
-      ),
-    ).toBeInTheDocument()
+      within(list).getByRole("link", { name: "Injeção de SQL no login" }),
+    ).toHaveAttribute("href", "/projects/p1/findings/f1")
     expect(
-      screen.getByText("Entre os abertos: 1 crítico, 2 altos e 3 médios."),
-    ).toBeInTheDocument()
+      screen.getByRole("link", { name: /Ver todos os pendentes/ }),
+    ).toHaveAttribute("href", "/projects/p1/findings?status=OPEN%2CIN_PROGRESS")
+  })
+
+  it("mostra os pontos de atenção, a data e o texto completo recolhido", async () => {
+    respond()
+
+    renderAt("/projects/p1")
+
+    const highlights = await screen.findByRole("list", {
+      name: "Pontos de atenção",
+    })
+    expect(itemsOf(highlights)).toEqual([
+      "3 de 6 pendentes são de severidade crítica ou alta.",
+      "1 achado corrigido aguarda verificação.",
+    ])
+    expect(
+      within(highlights).getByRole("link", {
+        name: "1 achado corrigido aguarda verificação.",
+      }),
+    ).toHaveAttribute("href", "/projects/p1/findings?status=FIXED")
+    expect(screen.getByText("Gerado em 26/11/2026")).toBeInTheDocument()
+    expect(screen.getByText("Ver o resumo em texto")).toBeInTheDocument()
     expect(screen.getByText(/Para tratar primeiro:/)).toHaveClass(
       "whitespace-pre-line",
     )
-    expect(screen.getByText(/Gerado em 26\/11\/2026/)).toBeInTheDocument()
   })
 
   it("mostra o texto do resumo como texto, sem interpretar HTML", async () => {
@@ -288,38 +414,38 @@ describe("resumo e relatório", () => {
     expect(document.querySelector("b")).toBeNull()
   })
 
+  it("sem pendentes, diz que não há o que tratar primeiro", async () => {
+    respond({
+      summary: () => json({ ...summary, priorities: [], highlights: [] }),
+    })
+
+    renderAt("/projects/p1")
+
+    expect(
+      await screen.findByText(
+        "Nenhum achado pendente: não há o que tratar primeiro agora.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("Nenhum ponto de atenção além dos indicadores."),
+    ).toBeInTheDocument()
+  })
+
   it("mostra o erro do resumo e permite tentar de novo", async () => {
     respond({
       summary: () => json({ error: "O projeto tem achados demais" }, 422),
     })
     renderAt("/projects/p1")
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "O projeto tem achados demais",
-    )
+    const alerts = await screen.findAllByRole("alert")
+    expect(alerts[0]).toHaveTextContent("O projeto tem achados demais")
 
     respond()
     await userEvent.click(
-      screen.getByRole("button", { name: "Tentar de novo" }),
+      screen.getAllByRole("button", { name: "Tentar de novo" })[0]!,
     )
 
-    expect(await screen.findByText(/Para tratar primeiro:/)).toBeInTheDocument()
-  })
-
-  it("oferece o relatório em Markdown e em CSV, em outra aba", async () => {
-    respond()
-
-    renderAt("/projects/p1")
-
-    const markdown = await screen.findByRole("link", {
-      name: "Relatório em Markdown",
-    })
-    expect(markdown).toHaveAttribute(
-      "href",
-      "http://api.test/projects/p1/report?format=md",
-    )
-    expect(markdown).toHaveAttribute("target", "_blank")
     expect(
-      screen.getByRole("link", { name: "Relatório em CSV" }),
-    ).toHaveAttribute("href", "http://api.test/projects/p1/report?format=csv")
+      await screen.findByRole("list", { name: "Achados prioritários" }),
+    ).toBeInTheDocument()
   })
 })

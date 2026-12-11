@@ -25,10 +25,12 @@ import {
 import { FindingFormSheet } from "@/features/findings/finding-form-sheet"
 import { FindingListTable } from "@/features/findings/finding-list-table"
 import {
+  parseOwasp,
   parseSeverity,
   parseStale,
-  parseStatus,
+  parseStatusList,
 } from "@/features/findings/filters"
+import { useOwaspCatalog } from "@/features/catalog/use-owasp-catalog"
 import {
   canArchiveFinding,
   canDeleteFinding,
@@ -36,6 +38,7 @@ import {
 } from "@/features/findings/permissions"
 import type { Finding } from "@/features/findings/types"
 import { useFindings } from "@/features/findings/use-findings"
+import { ProjectTabs } from "@/features/projects/project-tabs"
 import { useProject } from "@/features/projects/use-project"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 
@@ -56,7 +59,10 @@ export function ProjectFindingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const page = parsePage(searchParams.get("page"))
   const severity = parseSeverity(searchParams.get("severity"))
-  const status = parseStatus(searchParams.get("status"))
+  const status = parseStatusList(searchParams.get("status"))
+  const owasp = parseOwasp(searchParams.get("owasp"))
+  // Só para mostrar o nome da categoria no filtro; sem ele, fica o código.
+  const owaspNames = useOwaspCatalog().data
   const overdue = searchParams.get("overdue") === "true"
   const staleDays = parseStale(searchParams.get("stale"))
   const search = searchParams.get("search") ?? ""
@@ -114,6 +120,7 @@ export function ProjectFindingsPage() {
       pageSize: PAGE_SIZE,
       severity,
       status,
+      owaspCategory: owasp,
       search,
       overdue: overdue || undefined,
       staleDays,
@@ -125,6 +132,7 @@ export function ProjectFindingsPage() {
     search !== "" ||
     severity !== undefined ||
     status !== undefined ||
+    owasp !== undefined ||
     overdue ||
     staleDays !== undefined
   const isEmpty = data !== undefined && data.data.length === 0
@@ -233,6 +241,7 @@ export function ProjectFindingsPage() {
           </Button>
         )}
       </header>
+      <ProjectTabs projectId={projectId} />
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-full max-w-sm">
@@ -252,6 +261,24 @@ export function ProjectFindingsPage() {
           archived={archived}
           onChange={changeFilter}
         />
+        {owasp && (
+          <p className="flex h-8 items-center gap-2 rounded-lg border px-2 text-sm">
+            <span>
+              Categoria OWASP:{" "}
+              <span className="font-medium">
+                {owasp}
+                {owaspNames?.get(owasp) ? ` · ${owaspNames.get(owasp)}` : ""}
+              </span>
+            </span>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => changeFilter("owasp", undefined)}
+            >
+              Remover filtro
+            </Button>
+          </p>
+        )}
       </div>
 
       {isPending && (

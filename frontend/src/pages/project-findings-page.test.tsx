@@ -279,6 +279,53 @@ describe("filtros da lista de achados", () => {
     )
   })
 
+  it("abre um grupo de status vindo do painel (pendentes)", async () => {
+    respondFindingsWith(() => json(pageOf([sql])))
+    const router = renderAt("/projects/p1/findings?status=OPEN%2CIN_PROGRESS")
+    const user = userEvent.setup()
+
+    await screen.findByRole("rowheader", { name: /SQL Injection/ })
+    expect(findingCalls()[0]?.searchParams.get("status")).toBe(
+      "OPEN,IN_PROGRESS",
+    )
+    expect(screen.getByLabelText("Status")).toHaveValue("OPEN,IN_PROGRESS")
+
+    await user.selectOptions(
+      screen.getByLabelText("Status"),
+      "Encerrados (verificado, risco aceito ou falso positivo)",
+    )
+
+    await vi.waitFor(() =>
+      expect(findingCalls().at(-1)?.searchParams.get("status")).toBe(
+        "VERIFIED,ACCEPTED_RISK,FALSE_POSITIVE",
+      ),
+    )
+    expect(
+      new URLSearchParams(router.state.location.search).get("status"),
+    ).toBe("VERIFIED,ACCEPTED_RISK,FALSE_POSITIVE")
+  })
+
+  it("filtra pela categoria OWASP vinda do painel e permite tirar o filtro", async () => {
+    respondFindingsWith(() => json(pageOf([sql])))
+    const router = renderAt("/projects/p1/findings?owasp=A03%3A2021")
+    const user = userEvent.setup()
+
+    await screen.findByRole("rowheader", { name: /SQL Injection/ })
+    expect(findingCalls()[0]?.searchParams.get("owaspCategory")).toBe(
+      "A03:2021",
+    )
+    expect(screen.getByText(/Categoria OWASP:/)).toHaveTextContent("A03:2021")
+
+    await user.click(screen.getByRole("button", { name: "Remover filtro" }))
+
+    await vi.waitFor(() => expect(router.state.location.search).toBe(""))
+    await vi.waitFor(() =>
+      expect(findingCalls().at(-1)?.searchParams.has("owaspCategory")).toBe(
+        false,
+      ),
+    )
+  })
+
   it("marca só vencidos", async () => {
     respondFindingsWith(() => json(pageOf([sql])))
     const router = renderAt("/projects/p1/findings")

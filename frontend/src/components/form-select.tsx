@@ -3,6 +3,9 @@ import { useId, type ComponentProps } from "react"
 type FormSelectProps = ComponentProps<"select"> & {
   label: string
   error?: string
+  // Esconde o rótulo na tela (continua para leitores de tela), para usos
+  // compactos em que o contexto já diz o que é o campo.
+  hideLabel?: boolean
 }
 
 // Igual ao FormField, para escolher uma opção de uma lista. Usa o <select> do
@@ -10,6 +13,7 @@ type FormSelectProps = ComponentProps<"select"> & {
 export function FormSelect({
   label,
   error,
+  hideLabel = false,
   children,
   ...props
 }: FormSelectProps) {
@@ -18,7 +22,10 @@ export function FormSelect({
 
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label
+        htmlFor={id}
+        className={hideLabel ? "sr-only" : "text-sm font-medium"}
+      >
         {label}
       </label>
       <select

@@ -21,6 +21,9 @@
   --color-status-verified: var(--status-verified);
   --color-status-accepted-risk: var(--status-accepted-risk);
   --color-status-false-positive: var(--status-false-positive);
+
+  --color-tone-danger: var(--tone-danger);
+  --color-tone-warning: var(--tone-warning);
 }
 
 :root {
@@ -36,6 +39,11 @@
   --status-verified: var(--color-green-800);
   --status-accepted-risk: var(--color-pink-700);
   --status-false-positive: var(--color-zinc-600);
+
+  /* Tons de urgência dos indicadores: só aparecem quando o valor é maior que
+   * zero. Perigo para crítico; atenção para vencido e parado. */
+  --tone-danger: var(--color-red-700);
+  --tone-warning: var(--color-amber-800);
 }
 
 .dark {
@@ -51,4 +59,7 @@
   --status-verified: var(--color-green-300);
   --status-accepted-risk: var(--color-pink-300);
   --status-false-positive: var(--color-zinc-300);
+
+  --tone-danger: var(--color-red-300);
+  --tone-warning: var(--color-amber-300);
 }

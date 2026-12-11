@@ -1,7 +1,11 @@
 import { severitySchema } from "../findings/findings.schema.js"
 import { SEVERITY_LABEL, summarize } from "../reports/reports.format.js"
 import type { ReportFinding, Severity } from "../reports/reports.types.js"
-import type { SummaryTextInput } from "./summary.types.js"
+import type {
+  SummaryHighlight,
+  SummaryPriority,
+  SummaryTextInput,
+} from "./summary.types.js"
 
 // Só funções puras (sem banco e sem env): recebem os achados prontos e devolvem
 // texto. O resumo é montado por TEMPLATE: frases fixas com os números e os
@@ -10,6 +14,8 @@ import type { SummaryTextInput } from "./summary.types.js"
 const severities = severitySchema.options
 
 const PRIORITY_LIMIT = 3
+// A lista estruturada do painel mostra um pouco mais que o texto.
+export const PRIORITY_LIST_LIMIT = 5
 const OWASP_LIMIT = 3
 const TEXT_MAX = 80
 
@@ -161,4 +167,81 @@ export function toSummaryText(input: SummaryTextInput): string {
   }
 
   return paragraphs.join("\n\n")
+}
+
+// ---------- Versão estruturada (para o painel do projeto) ----------
+
+// Os mesmos achados de pickPriorities, com o que o painel precisa para montar
+// a lista: as condições de cada um e o responsável.
+export function toPriorityList(
+  findings: ReportFinding[],
+  limit: number = PRIORITY_LIST_LIMIT,
+): SummaryPriority[] {
+  return pickPriorities(findings, limit).map((finding) => ({
+    id: finding.id,
+    title: finding.title,
+    severity: finding.severity,
+    status: finding.status,
+    overdue: finding.overdue,
+    stale: finding.stale,
+    dueDate: finding.dueDate
+      ? finding.dueDate.toISOString().slice(0, 10)
+      : null,
+    assigneeName: finding.assigneeName,
+  }))
+}
+
+// Pontos que os indicadores do painel não mostram sozinhos. Cada destaque só
+// entra quando há o que dizer (contagem maior que zero), na ordem de urgência.
+export function buildHighlights(
+  findings: ReportFinding[],
+  staleDays: number,
+): SummaryHighlight[] {
+  const open = findings.filter((finding) => finding.open)
+  const highlights: SummaryHighlight[] = []
+
+  const severe = open.filter(
+    (finding) => finding.severity === "CRITICAL" || finding.severity === "HIGH",
+  ).length
+  if (severe > 0) {
+    highlights.push({
+      kind: "SEVERE_CONCENTRATION",
+      count: severe,
+      text:
+        severe === open.length
+          ? `${severe === 1 ? "O único pendente é" : `Todos os ${severe} pendentes são`} de severidade crítica ou alta.`
+          : `${severe} de ${open.length} ${plural(open.length, "pendente é", "pendentes são")} de severidade crítica ou alta.`,
+    })
+  }
+
+  const both = open.filter((finding) => finding.overdue && finding.stale).length
+  if (both > 0) {
+    highlights.push({
+      kind: "OVERDUE_AND_STALE",
+      count: both,
+      text: `${both} ${plural(both, "achado está vencido e, ao mesmo tempo, parado", "achados estão vencidos e, ao mesmo tempo, parados")} há mais de ${staleDays} ${plural(staleDays, "dia", "dias")}.`,
+    })
+  }
+
+  const unassigned = open.filter(
+    (finding) => finding.assigneeName === null,
+  ).length
+  if (unassigned > 0) {
+    highlights.push({
+      kind: "UNASSIGNED",
+      count: unassigned,
+      text: `${unassigned} ${plural(unassigned, "pendente está", "pendentes estão")} sem responsável.`,
+    })
+  }
+
+  const fixed = findings.filter((finding) => finding.status === "FIXED").length
+  if (fixed > 0) {
+    highlights.push({
+      kind: "AWAITING_VERIFICATION",
+      count: fixed,
+      text: `${fixed} ${plural(fixed, "achado corrigido aguarda", "achados corrigidos aguardam")} verificação.`,
+    })
+  }
+
+  return highlights
 }

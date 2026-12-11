@@ -66,9 +66,21 @@ export const duplicatesQuerySchema = z.object({
   cve: cveSchema.optional(),
 })
 
+// Um status ou vários separados por vírgula ("OPEN,IN_PROGRESS"). Vários
+// status permitem abrir, a partir do painel, grupos como "pendentes" e
+// "encerrados" sem inventar um nome novo para cada grupo.
+const statusListSchema = z
+  .string()
+  .transform((value) => [
+    ...new Set(value.split(",").map((item) => item.trim().toUpperCase())),
+  ])
+  .pipe(z.array(findingStatusSchema).min(1))
+
 export const listFindingsQuerySchema = paginationSchema.extend({
   severity: severitySchema.optional(),
-  status: findingStatusSchema.optional(),
+  status: statusListSchema.optional(),
+  // Ex.: "A01:2021". Só códigos do catálogo (a edição faz parte do código).
+  owaspCategory: owaspSchema.optional(),
   assigneeId: z.uuid().optional(),
   assetId: z.uuid().optional(),
   search: z.string().trim().max(100).optional(),

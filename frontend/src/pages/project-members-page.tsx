@@ -14,6 +14,7 @@ import {
 import { RemoveMemberDialog } from "@/features/members/remove-member-dialog"
 import type { Member } from "@/features/members/types"
 import { useMembers } from "@/features/members/use-members"
+import { ProjectTabs } from "@/features/projects/project-tabs"
 import { useProject } from "@/features/projects/use-project"
 
 const PAGE_SIZE = 10
@@ -122,6 +123,7 @@ export function ProjectMembersPage() {
           </Button>
         )}
       </header>
+      <ProjectTabs projectId={projectId} />
 
       {isPending && (
         <p role="status" className="text-muted-foreground">
