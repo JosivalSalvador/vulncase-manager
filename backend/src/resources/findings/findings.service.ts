@@ -172,6 +172,7 @@ export async function listFindingsService(
     pageSize,
     severity,
     status,
+    owaspCategory,
     assigneeId,
     assetId,
     search,
@@ -185,7 +186,8 @@ export async function listFindingsService(
     // Por padrão só os ativos; archived=true mostra só os arquivados.
     archivedAt: archived ? { not: null } : null,
     ...(severity ? { severity } : {}),
-    ...(status ? { status } : {}),
+    ...(status ? { status: { in: status } } : {}),
+    ...(owaspCategory ? { owaspCategory } : {}),
     ...(assigneeId ? { assigneeId } : {}),
     ...(assetId ? { assetId } : {}),
     ...(search ? { title: { contains: search } } : {}),
