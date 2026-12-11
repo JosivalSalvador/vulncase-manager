@@ -62,6 +62,28 @@ describe("dados do seed de demonstração", (): void => {
     )
   })
 
+  it("recusa aceitar o risco sem justificativa, como a API", (): void => {
+    const [first] = demoProjects
+    const finding = first?.findings[0]
+    if (!first || !finding) {
+      throw new Error("Dados de demonstração vazios")
+    }
+
+    const broken: DemoProject = {
+      ...first,
+      findings: [
+        {
+          ...finding,
+          steps: [{ to: "ACCEPTED_RISK", daysAgo: 1, by: "ana" }],
+        },
+      ],
+    }
+
+    expect((): void => validateDemoData(demoUsers, [broken])).toThrow(
+      /precisa de justificativa/,
+    )
+  })
+
   it("recusa achado criado por quem só pode ler (VIEWER)", (): void => {
     const [first] = demoProjects
     const finding = first?.findings[0]

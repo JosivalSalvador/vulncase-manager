@@ -34,6 +34,8 @@ export interface DemoStep {
   to: FindingStatus
   daysAgo: number
   by: DemoUserKey
+  // Justificativa, obrigatória nas mesmas mudanças em que a API exige.
+  note?: string
 }
 
 export interface DemoFinding {
@@ -257,7 +259,14 @@ const portalAluno: DemoProject = {
       assignee: null,
       createdDaysAgo: 15,
       dueInDays: null,
-      steps: [{ to: "FALSE_POSITIVE", daysAgo: 12, by: "ana" }],
+      steps: [
+        {
+          to: "FALSE_POSITIVE",
+          daysAgo: 12,
+          by: "ana",
+          note: "O proxy reverso já envia X-Frame-Options e CSP; o alerta veio de uma leitura direto no servidor da aplicação.",
+        },
+      ],
     },
   ],
 }
@@ -376,7 +385,14 @@ const appSaudeMais: DemoProject = {
       assignee: null,
       createdDaysAgo: 55,
       dueInDays: null,
-      steps: [{ to: "ACCEPTED_RISK", daysAgo: 50, by: "bruno" }],
+      steps: [
+        {
+          to: "ACCEPTED_RISK",
+          daysAgo: 50,
+          by: "bruno",
+          note: "Risco baixo e a detecção de root é fácil de burlar. Revisar depois da correção do armazenamento do token.",
+        },
+      ],
     },
   ],
 }

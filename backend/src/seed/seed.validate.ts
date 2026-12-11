@@ -1,7 +1,10 @@
 import { ZodError } from "zod"
 
 import { createFindingSchema } from "../resources/findings/findings.schema.js"
-import { assertTransitionAllowed } from "../resources/findings/findings.transitions.js"
+import {
+  assertTransitionAllowed,
+  noteRequired,
+} from "../resources/findings/findings.transitions.js"
 import type { FindingStatus } from "../generated/prisma/enums.js"
 import type {
   DemoFinding,
@@ -91,6 +94,9 @@ export function validateDemoData(
       let previousDay = finding.createdDaysAgo
       for (const step of finding.steps) {
         assertTransitionAllowed(previous, step.to)
+        if (noteRequired(previous, step.to) && !step.note) {
+          fail(where, `a mudança para ${step.to} precisa de justificativa`)
+        }
         if (step.daysAgo >= previousDay) {
           fail(where, "os passos precisam estar em ordem cronológica")
         }
