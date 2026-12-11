@@ -2,6 +2,7 @@ import type { Request, Response } from "express"
 
 import { getAuthUser } from "../../middlewares/requireAuth.js"
 import {
+  archiveFindingService,
   changeFindingStatusService,
   createFindingService,
   deleteFindingService,
@@ -9,15 +10,18 @@ import {
   getFindingService,
   listFindingHistoryService,
   listFindingsService,
+  restoreFindingService,
   updateFindingService,
 } from "./findings.service.js"
 import type {
+  ArchiveFindingInput,
   ChangeStatusInput,
   CreateFindingInput,
   DuplicatesQuery,
   FindingParams,
   ListFindingsQuery,
   ListHistoryQuery,
+  RestoreFindingInput,
   UpdateFindingInput,
 } from "./findings.types.js"
 
@@ -82,6 +86,34 @@ export async function deleteFinding(
   const { projectId, findingId } = req.params as FindingParams
   await deleteFindingService(getAuthUser(req), projectId, findingId)
   res.status(204).end()
+}
+
+export async function archiveFinding(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { projectId, findingId } = req.params as FindingParams
+  const finding = await archiveFindingService(
+    getAuthUser(req),
+    projectId,
+    findingId,
+    req.body as ArchiveFindingInput,
+  )
+  res.json(finding)
+}
+
+export async function restoreFinding(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { projectId, findingId } = req.params as FindingParams
+  const finding = await restoreFindingService(
+    getAuthUser(req),
+    projectId,
+    findingId,
+    req.body as RestoreFindingInput,
+  )
+  res.json(finding)
 }
 
 export async function changeFindingStatus(

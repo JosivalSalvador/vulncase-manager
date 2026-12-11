@@ -80,6 +80,11 @@ export const listFindingsQuerySchema = paginationSchema.extend({
     .optional(),
   // staleDays=30: só os abertos há mais de 30 dias.
   staleDays: z.coerce.number().int().min(1).max(365).optional(),
+  // archived=true: só os arquivados. Sem o filtro (ou "false"), só os ativos.
+  archived: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 })
 
 // Campos como status, reporterId e projectId NÃO entram aqui de propósito:
@@ -121,6 +126,16 @@ export const updateFindingSchema = z
 // de partida, então quem confere é o service (findings.transitions.ts).
 export const changeStatusSchema = z.object({
   status: findingStatusSchema,
+  note: z.string().trim().min(5).max(1000).optional(),
+})
+
+// Arquivar pede o motivo: é ele que explica, depois, por que o achado sumiu
+// das listas. Restaurar aceita um comentário opcional.
+export const archiveFindingSchema = z.object({
+  reason: z.string().trim().min(5).max(1000),
+})
+
+export const restoreFindingSchema = z.object({
   note: z.string().trim().min(5).max(1000).optional(),
 })
 

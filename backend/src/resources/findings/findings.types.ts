@@ -1,6 +1,7 @@
 import type { z } from "zod"
 
 import type {
+  archiveFindingSchema,
   changeStatusSchema,
   createFindingSchema,
   duplicatesQuerySchema,
@@ -8,6 +9,7 @@ import type {
   findingStatusSchema,
   listFindingsQuerySchema,
   listHistoryQuerySchema,
+  restoreFindingSchema,
   updateFindingSchema,
 } from "./findings.schema.js"
 
@@ -26,3 +28,7 @@ export type FindingStatus = z.infer<typeof findingStatusSchema>
 export type ChangeStatusInput = z.infer<typeof changeStatusSchema>
 
 export type ListHistoryQuery = z.infer<typeof listHistoryQuerySchema>
+
+export type ArchiveFindingInput = z.infer<typeof archiveFindingSchema>
+
+export type RestoreFindingInput = z.infer<typeof restoreFindingSchema>

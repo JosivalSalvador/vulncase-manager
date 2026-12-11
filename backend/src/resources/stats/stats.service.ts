@@ -40,7 +40,8 @@ export async function getProjectStatsService(
   query: StatsQuery,
 ) {
   const { staleDays } = query
-  const where = { projectId }
+  // Achados arquivados ficam fora de todos os números.
+  const where = { projectId, archivedAt: null }
   const open = { ...where, status: { in: OPEN_STATUSES } }
 
   // Tudo na mesma transação, para os números serem de um mesmo instante.
@@ -113,7 +114,7 @@ export async function getOverallStatsService(
   // ADMIN vê todos os projetos; os demais só aqueles de que participam.
   const visibility =
     user.role === "ADMIN" ? {} : { members: { some: { userId: user.id } } }
-  const scope = { project: visibility }
+  const scope = { project: visibility, archivedAt: null }
   const open = { ...scope, status: { in: OPEN_STATUSES } }
 
   const [

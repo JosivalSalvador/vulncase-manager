@@ -24,8 +24,9 @@ export async function loadReportFindings(
 ): Promise<ReportFinding[]> {
   // Uma consulta só: o resumo e a lista saem do mesmo conjunto de achados,
   // então os números do relatório sempre batem com o que está listado.
+  // Achados arquivados não entram no relatório nem no resumo.
   const rows = await prisma.finding.findMany({
-    where: { projectId },
+    where: { projectId, archivedAt: null },
     include: {
       asset: { select: { name: true, type: true, identifier: true } },
       assignee: { select: { fullname: true } },
