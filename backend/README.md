@@ -130,7 +130,7 @@ backend/
 │   ├── resources/      um módulo por recurso (auth, users, projects, assets, members,
 │   │                   findings, evidence, stats, reports, summary, catalog)
 │   ├── middlewares/    sessão, CSRF, autenticação, papéis, validação, limite de tentativas
-│   ├── lib/            conexões e infraestrutura (prisma, redis, storage, readiness)
+│   ├── lib/            conexões e infraestrutura (prisma, redis, storage, readiness, shutdown)
 │   ├── utils/          erros, paginação, datas e variáveis de ambiente
 │   ├── seed/           dados de demonstração
 │   └── test/           apoio aos testes de integração
@@ -170,7 +170,7 @@ No dia a dia, rode a API com `npm start`. Os dois disputam a porta 3333, então 
 - tem a pasta de uploads como a única pasta que o processo consegue gravar;
 - tem `HEALTHCHECK` em `/ready`.
 
-**Desligamento.** Ao receber `SIGTERM` ou `SIGINT` (o que o Docker e o Render mandam a cada parada ou deploy), o `main.ts` para de aceitar conexões, espera as requisições em andamento terminarem e fecha o Redis e o Prisma antes de sair.
+**Desligamento.** Ao receber `SIGTERM` ou `SIGINT` (o que o Docker e o Render mandam a cada parada ou deploy), o `main.ts` para de aceitar conexões, espera as requisições em andamento terminarem e fecha o Redis e o Prisma antes de sair. Se alguma requisição passar de 8 segundos (menos que os 10 s do `docker stop`), as conexões são fechadas à força, e o processo sai com código 1. Um segundo `Ctrl+C` mata o processo na hora.
 
 ## Dados de demonstração
 
