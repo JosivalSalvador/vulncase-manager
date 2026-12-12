@@ -202,8 +202,8 @@ O `npm run seed` cria 4 usuários, 3 projetos (**Portal do Aluno**, **App Saúde
 
 Os testes ficam ao lado do código que testam e são de dois tipos, que o Vitest roda como projetos separados:
 
-- **Unitários** (`*.test.ts`): funções puras, sem banco e sem rede, como os schemas, a tabela de transições de status, a deduplicação, o formato do relatório, o texto do resumo, as datas e os dados do seed. Rodam em poucos segundos com `npm run test:unit`.
-- **Integração** (`*.integration.test.ts`): a API inteira, por HTTP, com MySQL e Redis de verdade. Cobrem autenticação, limite de tentativas, permissões e IDOR, transições de status, histórico, validação, evidências, estatísticas, relatório e resumo.
+- **Unitários** (`*.test.ts`): funções puras, sem banco e sem rede, como os schemas, a tabela de transições de status, a deduplicação, o formato do relatório, o texto do resumo, as datas, o catálogo OWASP e CWE, o tratamento de erros (`errorHandler`), a leitura das variáveis de ambiente e os dados do seed.
+- **Integração** (`*.integration.test.ts`): a API inteira, por HTTP, com MySQL e Redis de verdade. Cobrem autenticação, limite de tentativas, permissões e IDOR, transições de status, histórico, validação, evidências, estatísticas, relatório, resumo e catálogo.
 
 Como rodar a integração:
 
@@ -215,7 +215,9 @@ O comando sobe o `db-test` e o Redis sozinho. Antes dos testes, o `globalSetup` 
 
 Os testes criam e apagam dados, então há uma trava: eles **recusam rodar** num banco cujo nome não tenha `test`. Para usar outro banco ou outro Redis (a CI faz isso), defina `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
 
-O `npm test` roda tudo e mede a cobertura (o relatório vai para `coverage/`). Há um mínimo de cobertura (`thresholds` no `vitest.config.ts`): se ela cair abaixo dele, a CI quebra. Ficam fora do cálculo o código gerado (`src/generated`), o apoio aos testes (`src/test`) e os próprios arquivos de teste.
+O `npm test` roda tudo e mede a cobertura (o relatório vai para `coverage/`). Há um mínimo de cobertura (`thresholds` no `vitest.config.ts`): 90% das instruções, 90% das funções, 90% das linhas e 80% dos ramos. Se ela cair abaixo disso, o comando falha e a CI quebra. Ficam fora do cálculo o código gerado (`src/generated`), o apoio aos testes (`src/test`), os próprios arquivos de teste, as declarações de tipos e os dois pontos de entrada (`main.ts` e `seed/seed.ts`).
+
+A cobertura junta os testes unitários e os de integração, então só vale com tudo rodando: se você pedir `--coverage` rodando só os unitários ou um único arquivo, ela fica abaixo do mínimo e o comando falha.
 
 ## Segurança
 
