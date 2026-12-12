@@ -18,8 +18,9 @@ import {
 const MENSAGEM = "Muitas tentativas. Tente novamente mais tarde."
 
 // Este arquivo é separado dos outros de propósito: o limite de tentativas
-// guarda a contagem na memória do processo, por IP. Cada arquivo de teste
-// tem o seu próprio contador, então aqui podemos esgotá-lo sem atrapalhar.
+// guarda a contagem no Redis, por IP. O setup (src/test/setup.ts) zera os
+// contadores antes de cada arquivo de teste, então aqui podemos esgotá-lo sem
+// atrapalhar.
 let server: TestServer
 
 beforeAll(async (): Promise<void> => {

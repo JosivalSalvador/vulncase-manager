@@ -23,7 +23,7 @@ Este README explica como rodar, testar e publicar a API. O resto está na pasta 
 | Banco de dados | MySQL 8.4, acessado com o Prisma 7 |
 | Sessões e limite de tentativas | Redis 8 |
 | Validação | zod 4 |
-| Segurança | bcryptjs, helmet, CORS, csrf-csrf, express-rate-limit e file-type (tipo real do arquivo enviado) |
+| Segurança | bcryptjs, helmet, CORS, csrf-csrf, express-rate-limit com rate-limit-redis e file-type (tipo real do arquivo enviado) |
 | Upload | multer |
 | Testes | Vitest 5 |
 
