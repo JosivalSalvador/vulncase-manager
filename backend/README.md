@@ -39,7 +39,7 @@ npm ci
 cp .env.example .env
 ```
 
-**2. Edite o `.env`.** Troque as senhas do MySQL (`MYSQL_ROOT_PASSWORD` e `MYSQL_PASSWORD`) e use a mesma senha do app dentro da `DATABASE_URL`. Gere `SESSION_SECRET` e `CSRF_SECRET` com o comando que está no próprio arquivo: os dois precisam ter 32 caracteres ou mais e ser diferentes entre si.
+**2. Edite o `.env`.** Troque as senhas do MySQL (`MYSQL_ROOT_PASSWORD` e `MYSQL_PASSWORD`) e use a mesma senha do app dentro da `DATABASE_URL` (só letras, números e hífen, porque ela vai dentro de uma URL). Gere `SESSION_SECRET` e `CSRF_SECRET` com o comando que está no próprio arquivo: os dois precisam ter 32 caracteres ou mais e ser diferentes entre si.
 
 **3. Suba o MySQL e o Redis.**
 
@@ -134,6 +134,7 @@ backend/
 │   ├── utils/          erros, paginação, datas e variáveis de ambiente
 │   ├── seed/           dados de demonstração
 │   └── test/           apoio aos testes de integração
+├── docker/         script que roda quando o banco é criado (permissões do usuário do app)
 ├── Dockerfile
 ├── compose.yaml
 └── prisma7.config.ts
@@ -152,13 +153,23 @@ O `compose.yaml` tem quatro serviços:
 | `db-test` | `test` | MySQL dos testes de integração, na porta 3307, com os dados em memória |
 | `api` | `app` | A API na imagem de produção, com volume para os uploads. Espera o MySQL e o Redis ficarem saudáveis |
 
-No MySQL, um script de inicialização deixa o usuário da aplicação (`MYSQL_USER`) só com as permissões de que ela precisa, e só no banco `MYSQL_DATABASE`. A API nunca usa o `root`.
+No MySQL, o script `docker/mysql-init/01-app-user.sh` deixa o usuário da aplicação (`MYSQL_USER`) só com as permissões de que ela precisa, e só no banco `MYSQL_DATABASE`: ler e gravar dados e mexer nas tabelas (as migrações precisam disso). Ele não cria gatilhos, rotinas nem views, não trava tabelas, não dá permissão a ninguém e não enxerga outro banco. A API nunca usa o `root`. A única exceção é o `prisma migrate dev`, que cria um banco temporário (`prisma_migrate_shadow_db_*`): o usuário tem acesso a bancos com esse nome.
+
+**O script só roda quando o volume do banco é criado.** Se o seu volume é anterior a ele, o usuário continua com todas as permissões. Para aplicar, apague o volume (isso **apaga os dados**; o `npm run seed` recarrega os de demonstração):
+
+```bash
+docker compose down -v
+docker compose up -d --wait
+npx prisma migrate deploy
+```
 
 O serviço `api` serve para rodar tudo em container:
 
 ```bash
 docker compose --profile app up --build
 ```
+
+Ele espera o MySQL e o Redis ficarem saudáveis, aplica as migrações (`prisma migrate deploy`) e só então sobe a API, em `http://localhost:3333`. As variáveis vêm do `.env`, menos a `DATABASE_URL` e a `REDIS_URL`: dentro do compose o banco se chama `db` e o Redis, `redis`. Para testar por HTTP em `localhost`, deixe `COOKIE_SECURE=false` no `.env`: com `true`, o cookie de sessão não é enviado por HTTP. Os arquivos de evidência ficam no volume `vulncase-uploads`.
 
 No dia a dia, rode a API com `npm start`. Os dois disputam a porta 3333, então não rode os dois ao mesmo tempo.
 

@@ -5,6 +5,10 @@ node_modules
 coverage
 html
 dist
+.vitest
+uploads
+src/generated
+docker
 Dockerfile
 compose.yaml
 *.md

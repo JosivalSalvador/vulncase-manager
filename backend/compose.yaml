@@ -12,6 +12,9 @@ services:
       - "127.0.0.1:3306:3306"
     volumes:
       - vulncase-db-data:/var/lib/mysql
+      # Tira do MYSQL_USER o "ALL" que a imagem dá e deixa só o que a API usa.
+      # Só roda quando o volume é criado (veja o README).
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
@@ -30,7 +33,53 @@ services:
       timeout: 3s
       retries: 10
 
-    # Banco só para os testes de integração. Não sobe com "docker compose up":
+  # A API na imagem de produção. Não sobe com "docker compose up": use
+  # "docker compose --profile app up --build". As variáveis vêm do .env, mas a
+  # DATABASE_URL e a REDIS_URL dele (que apontam para localhost, para quem roda
+  # a API com "npm start") são ignoradas: aqui os endereços são os dos
+  # serviços db e redis. Antes de a API subir, o prisma migrate deploy aplica
+  # as migrações; o "exec" deixa o node como processo principal, que é quem
+  # recebe o SIGTERM do "docker stop". CORS_ORIGIN e os dois segredos ficam
+  # vazios se faltarem no .env, e a API se recusa a subir (sem eles o db e o
+  # redis continuam subindo normalmente, sem a API).
+  api:
+    build:
+      context: .
+      target: production
+    image: vulncase-api
+    container_name: vulncase-api
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3333"
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      CSRF_SECRET: ${CSRF_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Manaus}
+    ports:
+      - "127.0.0.1:3333:3333"
+    volumes:
+      - vulncase-uploads:/app/uploads
+    command:
+      - sh
+      - -c
+      - node_modules/.bin/prisma migrate deploy && exec node dist/main.js
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Banco só para os testes de integração. Não sobe com "docker compose up":
   # o "npm run test:integration" liga ele sozinho. Os dados ficam em memória
   # (tmpfs) e somem quando o container para. Os valores são fixos e falsos de
   # propósito, porque este banco nunca guarda nada de verdade.
@@ -56,3 +105,4 @@ services:
 
 volumes:
   vulncase-db-data:
+  vulncase-uploads:
