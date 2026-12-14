@@ -91,13 +91,13 @@ describe("fallback das rotas do vercel.json", () => {
 
 describe("index.html", () => {
   it("não tem script nem estilo inline, que a CSP bloquearia", () => {
-    const scripts = indexHtml.match(/<script\b[^>]*>/g) ?? []
+    const scripts = indexHtml.match(/<script\b[^>]*>/gi) ?? []
 
     expect(scripts.length).toBeGreaterThan(0)
-    for (const script of scripts) expect(script).toMatch(/\bsrc="/)
+    for (const script of scripts) expect(script).toMatch(/\bsrc="/i)
 
-    expect(indexHtml).not.toMatch(/<style\b/)
-    expect(indexHtml).not.toMatch(/\son[a-z]+\s*=/)
-    expect(indexHtml).not.toMatch(/\sstyle\s*=/)
+    expect(indexHtml).not.toMatch(/<style\b/i)
+    expect(indexHtml).not.toMatch(/\son[a-z]+\s*=/i)
+    expect(indexHtml).not.toMatch(/\sstyle\s*=/i)
   })
 })
