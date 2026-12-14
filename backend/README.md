@@ -23,7 +23,7 @@ Este README explica como rodar, testar e publicar a API. O resto está na pasta 
 | Banco de dados | MySQL 8.4, acessado com o Prisma 7 |
 | Sessões e limite de tentativas | Redis 8 |
 | Validação | zod 4 |
-| Segurança | bcryptjs, helmet, CORS, csrf-csrf, express-rate-limit e file-type (tipo real do arquivo enviado) |
+| Segurança | bcryptjs, helmet, CORS, csrf-csrf, express-rate-limit com rate-limit-redis e file-type (tipo real do arquivo enviado) |
 | Upload | multer |
 | Testes | Vitest 5 |
 
@@ -39,7 +39,7 @@ npm ci
 cp .env.example .env
 ```
 
-**2. Edite o `.env`.** Troque as senhas do MySQL (`MYSQL_ROOT_PASSWORD` e `MYSQL_PASSWORD`) e use a mesma senha do app dentro da `DATABASE_URL`. Gere `SESSION_SECRET` e `CSRF_SECRET` com o comando que está no próprio arquivo: os dois precisam ter 32 caracteres ou mais e ser diferentes entre si.
+**2. Edite o `.env`.** Troque as senhas do MySQL (`MYSQL_ROOT_PASSWORD` e `MYSQL_PASSWORD`) e use a mesma senha do app dentro da `DATABASE_URL` (só letras, números e hífen, porque ela vai dentro de uma URL). Gere `SESSION_SECRET` e `CSRF_SECRET` com o comando que está no próprio arquivo: os dois precisam ter 32 caracteres ou mais e ser diferentes entre si.
 
 **3. Suba o MySQL e o Redis.**
 
@@ -97,7 +97,7 @@ As variáveis são validadas na inicialização com o `envalid`: a API não sobe
 | `SESSION_SECRET` | valor de desenvolvimento embutido | Segredo da sessão. Mínimo de 32 caracteres. Em produção é obrigatório |
 | `CSRF_SECRET` | valor de desenvolvimento embutido | Segredo do token CSRF. Mínimo de 32 caracteres e diferente do anterior. Em produção é obrigatório |
 | `COOKIE_SECURE` | `false` fora de produção, `true` em produção | Envia os cookies só por HTTPS |
-| `TRUST_PROXY` | `0` (desligado) | Quantos proxies existem na frente da API: `1` no Render. É sempre um **número**, nunca `true`: com `true` um `X-Forwarded-For` forjado driblaria o limite de tentativas |
+| `TRUST_PROXY` | `0` (desligado) | Quantos proxies existem na frente da API. No Render o número não é documentado e se descobre no primeiro deploy (veja o [`DEPLOY.md`](../DEPLOY.md#passo-4-descobrir-o-trust_proxy)). É sempre um **número**, nunca `true`: com `true` um `X-Forwarded-For` forjado driblaria o limite de tentativas |
 | `UPLOAD_DIR` | `uploads` | Pasta onde ficam os arquivos de evidência. Fora do git. Em produção, aponte para o disco persistente |
 
 Os valores de desenvolvimento embutidos no código só valem fora de produção.
@@ -130,10 +130,11 @@ backend/
 │   ├── resources/      um módulo por recurso (auth, users, projects, assets, members,
 │   │                   findings, evidence, stats, reports, summary, catalog)
 │   ├── middlewares/    sessão, CSRF, autenticação, papéis, validação, limite de tentativas
-│   ├── lib/            conexões e infraestrutura (prisma, redis, storage)
+│   ├── lib/            conexões e infraestrutura (prisma, redis, storage, readiness, shutdown)
 │   ├── utils/          erros, paginação, datas e variáveis de ambiente
 │   ├── seed/           dados de demonstração
 │   └── test/           apoio aos testes de integração
+├── docker/         script que roda quando o banco é criado (permissões do usuário do app)
 ├── Dockerfile
 ├── compose.yaml
 └── prisma7.config.ts
@@ -152,13 +153,23 @@ O `compose.yaml` tem quatro serviços:
 | `db-test` | `test` | MySQL dos testes de integração, na porta 3307, com os dados em memória |
 | `api` | `app` | A API na imagem de produção, com volume para os uploads. Espera o MySQL e o Redis ficarem saudáveis |
 
-No MySQL, um script de inicialização deixa o usuário da aplicação (`MYSQL_USER`) só com as permissões de que ela precisa, e só no banco `MYSQL_DATABASE`. A API nunca usa o `root`.
+No MySQL, o script `docker/mysql-init/01-app-user.sh` deixa o usuário da aplicação (`MYSQL_USER`) só com as permissões de que ela precisa, e só no banco `MYSQL_DATABASE`: ler e gravar dados e mexer nas tabelas (as migrações precisam disso). Ele não cria gatilhos, rotinas nem views, não trava tabelas, não dá permissão a ninguém e não enxerga outro banco. A API nunca usa o `root`. A única exceção é o `prisma migrate dev`, que cria um banco temporário (`prisma_migrate_shadow_db_*`): o usuário tem acesso a bancos com esse nome.
+
+**O script só roda quando o volume do banco é criado.** Se o seu volume é anterior a ele, o usuário continua com todas as permissões. Para aplicar, apague o volume (isso **apaga os dados**; o `npm run seed` recarrega os de demonstração):
+
+```bash
+docker compose down -v
+docker compose up -d --wait
+npx prisma migrate deploy
+```
 
 O serviço `api` serve para rodar tudo em container:
 
 ```bash
 docker compose --profile app up --build
 ```
+
+Ele espera o MySQL e o Redis ficarem saudáveis, aplica as migrações (`prisma migrate deploy`) e só então sobe a API, em `http://localhost:3333`. As variáveis vêm do `.env`, menos a `DATABASE_URL` e a `REDIS_URL`: dentro do compose o banco se chama `db` e o Redis, `redis`. Para testar por HTTP em `localhost`, deixe `COOKIE_SECURE=false` no `.env`: com `true`, o cookie de sessão não é enviado por HTTP. Os arquivos de evidência ficam no volume `vulncase-uploads`.
 
 No dia a dia, rode a API com `npm start`. Os dois disputam a porta 3333, então não rode os dois ao mesmo tempo.
 
@@ -170,7 +181,7 @@ No dia a dia, rode a API com `npm start`. Os dois disputam a porta 3333, então 
 - tem a pasta de uploads como a única pasta que o processo consegue gravar;
 - tem `HEALTHCHECK` em `/ready`.
 
-**Desligamento.** Ao receber `SIGTERM` ou `SIGINT` (o que o Docker e o Render mandam a cada parada ou deploy), o `main.ts` para de aceitar conexões, espera as requisições em andamento terminarem e fecha o Redis e o Prisma antes de sair.
+**Desligamento.** Ao receber `SIGTERM` ou `SIGINT` (o que o Docker e o Render mandam a cada parada ou deploy), o `main.ts` para de aceitar conexões, espera as requisições em andamento terminarem e fecha o Redis e o Prisma antes de sair. Se alguma requisição passar de 8 segundos (menos que os 10 s do `docker stop`), as conexões são fechadas à força, e o processo sai com código 1. Um segundo `Ctrl+C` mata o processo na hora.
 
 ## Dados de demonstração
 
@@ -191,8 +202,8 @@ O `npm run seed` cria 4 usuários, 3 projetos (**Portal do Aluno**, **App Saúde
 
 Os testes ficam ao lado do código que testam e são de dois tipos, que o Vitest roda como projetos separados:
 
-- **Unitários** (`*.test.ts`): funções puras, sem banco e sem rede, como os schemas, a tabela de transições de status, a deduplicação, o formato do relatório, o texto do resumo, as datas e os dados do seed. Rodam em poucos segundos com `npm run test:unit`.
-- **Integração** (`*.integration.test.ts`): a API inteira, por HTTP, com MySQL e Redis de verdade. Cobrem autenticação, limite de tentativas, permissões e IDOR, transições de status, histórico, validação, evidências, estatísticas, relatório e resumo.
+- **Unitários** (`*.test.ts`): funções puras, sem banco e sem rede, como os schemas, a tabela de transições de status, a deduplicação, o formato do relatório, o texto do resumo, as datas, o catálogo OWASP e CWE, o tratamento de erros (`errorHandler`), a leitura das variáveis de ambiente e os dados do seed.
+- **Integração** (`*.integration.test.ts`): a API inteira, por HTTP, com MySQL e Redis de verdade. Cobrem autenticação, limite de tentativas, permissões e IDOR, transições de status, histórico, validação, evidências, estatísticas, relatório, resumo e catálogo.
 
 Como rodar a integração:
 
@@ -204,7 +215,9 @@ O comando sobe o `db-test` e o Redis sozinho. Antes dos testes, o `globalSetup` 
 
 Os testes criam e apagam dados, então há uma trava: eles **recusam rodar** num banco cujo nome não tenha `test`. Para usar outro banco ou outro Redis (a CI faz isso), defina `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
 
-O `npm test` roda tudo e mede a cobertura (o relatório vai para `coverage/`). Há um mínimo de cobertura (`thresholds` no `vitest.config.ts`): se ela cair abaixo dele, a CI quebra. Ficam fora do cálculo o código gerado (`src/generated`), o apoio aos testes (`src/test`) e os próprios arquivos de teste.
+O `npm test` roda tudo e mede a cobertura (o relatório vai para `coverage/`). Há um mínimo de cobertura (`thresholds` no `vitest.config.ts`): 90% das instruções, 90% das funções, 90% das linhas e 80% dos ramos. Se ela cair abaixo disso, o comando falha e a CI quebra. Ficam fora do cálculo o código gerado (`src/generated`), o apoio aos testes (`src/test`), os próprios arquivos de teste, as declarações de tipos e os dois pontos de entrada (`main.ts` e `seed/seed.ts`).
+
+A cobertura junta os testes unitários e os de integração, então só vale com tudo rodando: se você pedir `--coverage` rodando só os unitários ou um único arquivo, ela fica abaixo do mínimo e o comando falha.
 
 ## Segurança
 
@@ -221,21 +234,21 @@ Cada decisão e o motivo dela estão em [`seguranca.md`](../docs/seguranca.md). 
 
 ## Produção
 
-O planejado é a API no **Render**, com MySQL e Redis gerenciados, e o front na Vercel, em subdomínios de `josivalsalvador.dev`. Na API:
+O planejado é a API no **Render**, com o Redis do Render (Key Value) e um MySQL de um provedor à parte (o Render não oferece MySQL gerenciado), e o front na Vercel, em subdomínios de `josivalsalvador.dev`. Na API:
 
 | Configuração | Valor |
 | --- | --- |
 | `NODE_ENV` | `production` |
 | `CORS_ORIGIN` | A URL pública do front |
 | `COOKIE_SECURE` | `true` |
-| `TRUST_PROXY` | `1` |
+| `TRUST_PROXY` | Um número, descoberto no primeiro deploy |
 | `SESSION_SECRET` e `CSRF_SECRET` | Valores novos, de 32 caracteres ou mais, gerados só para a produção |
-| `DATABASE_URL` e `REDIS_URL` | Os endereços dos serviços gerenciados |
-| `UPLOAD_DIR` | Pasta de um disco persistente |
+| `DATABASE_URL` e `REDIS_URL` | O MySQL do provedor escolhido (com `?ssl=true` se ele exigir TLS) e o endereço interno do Key Value |
+| Disco persistente | Montado em `/app/uploads`, que é a pasta que a imagem já usa (não precisa definir `UPLOAD_DIR`) |
 | Antes de cada versão subir | `prisma migrate deploy` |
 | Health check | `/ready` |
 
-O passo a passo completo do deploy está em [`arquitetura.md`](../docs/arquitetura.md#produção).
+O passo a passo completo do deploy, com o que o Render cobra e o que ele não oferece, está no [`DEPLOY.md`](../DEPLOY.md).
 
 ## Como contribuir
 

@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router"
 import { Button } from "@/components/ui/button"
 import { useCurrentUser } from "@/features/auth/use-current-user"
 import { useOwaspCatalog } from "@/features/catalog/use-owasp-catalog"
+import { EvidenceList } from "@/features/evidence/evidence-list"
 import { SeverityBadge, StatusBadge } from "@/features/findings/badges"
 import { DeleteFindingDialog } from "@/features/findings/delete-finding-dialog"
 import { FindingDetails } from "@/features/findings/finding-details"
@@ -113,6 +114,14 @@ export function ProjectFindingPage() {
       )}
 
       <FindingDetails finding={current} owaspNames={owaspNames} />
+
+      <EvidenceList
+        key={current.id}
+        projectId={projectId}
+        findingId={current.id}
+        user={user}
+        project={project.data}
+      />
 
       <FindingHistory
         key={current.id}

@@ -103,6 +103,7 @@ function setup({
     "/projects/p1": { id: "p1", name: "Portal do Aluno", ownerId },
     "/projects/p1/findings/f1": shown,
     "/projects/p1/findings/f1/history": historyPage,
+    "/projects/p1/findings/f1/evidence": { data: [] },
     "/projects/p1/findings": pageOf([finding]),
     "/projects/p1/assets": pageOf([{ id: "a1", name: "Portal web" }]),
     "/projects/p1/members": pageOf([
@@ -210,6 +211,18 @@ describe("detalhe do achado", () => {
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent("por Ana Ribeiro")
     expect(items[1]).toHaveTextContent("por Bruno Tavares")
+  })
+
+  it("mostra a seção de evidências do achado", async () => {
+    setup()
+    renderAt(detailPath)
+
+    const region = await screen.findByRole("region", { name: "Evidências" })
+
+    expect(
+      await within(region).findByText("Nenhuma evidência enviada."),
+    ).toBeVisible()
+    expect(within(region).getByText("0 de 10")).toBeVisible()
   })
 
   it("diz o que está vazio, em vez de deixar o campo em branco", async () => {

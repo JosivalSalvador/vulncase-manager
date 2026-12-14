@@ -10,7 +10,7 @@ import { ProjectAssetsPage } from "@/pages/project-assets-page"
 import { ProjectFindingPage } from "@/pages/project-finding-page"
 import { ProjectFindingsPage } from "@/pages/project-findings-page"
 import { ProjectMembersPage } from "@/pages/project-members-page"
-import { AdminUsersPage } from "@/pages/placeholders"
+import { AdminUsersPage } from "@/pages/admin-users-page"
 
 import { AppLayout } from "./app-layout"
 import { PublicOnly, RequireAuth, RequireRole } from "./auth-guards"

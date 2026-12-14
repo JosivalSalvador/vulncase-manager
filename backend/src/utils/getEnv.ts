@@ -19,6 +19,18 @@ const timeZone = makeValidator((input: string): string => {
   return input
 })
 
+// Quantos proxies existem na frente da API. Só aceita número inteiro: com
+// "true", o Express confiaria em qualquer X-Forwarded-For, e quem forjasse o
+// cabeçalho driblaria o limite de tentativas por IP.
+export function parseTrustProxy(input: string): number {
+  if (!/^\d+$/.test(input.trim())) {
+    throw new Error("precisa ser um número inteiro, como 0 ou 1 (nunca true)")
+  }
+  return Number(input)
+}
+
+const trustProxy = makeValidator(parseTrustProxy)
+
 export const env = cleanEnv(process.env, {
   NODE_ENV: str({
     choices: ["development", "test", "production"],
@@ -32,6 +44,7 @@ export const env = cleanEnv(process.env, {
     devDefault: "dev-only-secret-nao-use-em-producao-0123456789",
   }),
   COOKIE_SECURE: bool({ default: true, devDefault: false }),
+  TRUST_PROXY: trustProxy({ default: 0 }),
   CSRF_SECRET: secret({
     devDefault: "dev-only-csrf-nao-use-em-producao-abcdefghijk",
   }),

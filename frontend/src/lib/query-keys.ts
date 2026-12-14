@@ -17,6 +17,9 @@ export const queryKeys = {
   projectAssets: (id: string) => ["projects", "assets", id] as const,
   assetList: (id: string, params: object) =>
     ["projects", "assets", id, "list", params] as const,
+  // Membros de todos os projetos: a lista mostra o papel de cada um, então
+  // mudar o papel de um usuário atualiza todas.
+  allMembers: ["projects", "members"] as const,
   // Membros de um projeto: mesma ideia dos ativos (prefixo pega as listas).
   projectMembers: (id: string) => ["projects", "members", id] as const,
   memberList: (id: string, params: object) =>
@@ -31,10 +34,17 @@ export const queryKeys = {
     ["projects", "findings", id, "detail", findingId] as const,
   findingHistory: (id: string, findingId: string, params: object) =>
     ["projects", "findings", id, "history", findingId, params] as const,
+  // Evidências também: com o id do achado no 5º item, excluir o achado não
+  // busca de novo as evidências dele (dariam 404 com a página ainda aberta).
+  findingEvidence: (id: string, findingId: string) =>
+    ["projects", "findings", id, "evidence", findingId] as const,
   // Fica fora do prefixo dos achados: salvar não pode refazer esta consulta com
   // o formulário aberto, senão o achado novo apareceria como duplicata dele.
   findingDuplicates: (id: string, params: object | null) =>
     ["projects", "duplicates", id, params] as const,
+  // Área de admin: o prefixo pega todas as listas de usuários.
+  users: ["users"] as const,
+  userList: (params: object) => ["users", "list", params] as const,
   owaspCatalog: ["catalog", "owasp"] as const,
   cweCatalog: ["catalog", "cwe"] as const,
 }
