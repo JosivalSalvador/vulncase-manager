@@ -192,7 +192,7 @@ O front é um conjunto de arquivos estáticos, publicado na **Vercel**, em um su
 
 Se a URL da API mudar, atualize **duas** coisas: a `VITE_API_URL` na Vercel e o `connect-src` da CSP no `vercel.json`. Se só uma delas mudar, o navegador bloqueia as chamadas. No lado da API, o `CORS_ORIGIN` precisa ser a URL do front.
 
-O passo a passo completo do deploy está em [`arquitetura.md`](../docs/arquitetura.md#produção).
+O passo a passo completo do deploy, do front e da API, está no [`DEPLOY.md`](../DEPLOY.md).
 
 ## Como contribuir
 

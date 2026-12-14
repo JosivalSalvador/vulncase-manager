@@ -97,7 +97,7 @@ As variáveis são validadas na inicialização com o `envalid`: a API não sobe
 | `SESSION_SECRET` | valor de desenvolvimento embutido | Segredo da sessão. Mínimo de 32 caracteres. Em produção é obrigatório |
 | `CSRF_SECRET` | valor de desenvolvimento embutido | Segredo do token CSRF. Mínimo de 32 caracteres e diferente do anterior. Em produção é obrigatório |
 | `COOKIE_SECURE` | `false` fora de produção, `true` em produção | Envia os cookies só por HTTPS |
-| `TRUST_PROXY` | `0` (desligado) | Quantos proxies existem na frente da API: `1` no Render. É sempre um **número**, nunca `true`: com `true` um `X-Forwarded-For` forjado driblaria o limite de tentativas |
+| `TRUST_PROXY` | `0` (desligado) | Quantos proxies existem na frente da API. No Render o número não é documentado e se descobre no primeiro deploy (veja o [`DEPLOY.md`](../DEPLOY.md#passo-4-descobrir-o-trust_proxy)). É sempre um **número**, nunca `true`: com `true` um `X-Forwarded-For` forjado driblaria o limite de tentativas |
 | `UPLOAD_DIR` | `uploads` | Pasta onde ficam os arquivos de evidência. Fora do git. Em produção, aponte para o disco persistente |
 
 Os valores de desenvolvimento embutidos no código só valem fora de produção.
@@ -234,21 +234,21 @@ Cada decisão e o motivo dela estão em [`seguranca.md`](../docs/seguranca.md). 
 
 ## Produção
 
-O planejado é a API no **Render**, com MySQL e Redis gerenciados, e o front na Vercel, em subdomínios de `josivalsalvador.dev`. Na API:
+O planejado é a API no **Render**, com o Redis do Render (Key Value) e um MySQL de um provedor à parte (o Render não oferece MySQL gerenciado), e o front na Vercel, em subdomínios de `josivalsalvador.dev`. Na API:
 
 | Configuração | Valor |
 | --- | --- |
 | `NODE_ENV` | `production` |
 | `CORS_ORIGIN` | A URL pública do front |
 | `COOKIE_SECURE` | `true` |
-| `TRUST_PROXY` | `1` |
+| `TRUST_PROXY` | Um número, descoberto no primeiro deploy |
 | `SESSION_SECRET` e `CSRF_SECRET` | Valores novos, de 32 caracteres ou mais, gerados só para a produção |
-| `DATABASE_URL` e `REDIS_URL` | Os endereços dos serviços gerenciados |
-| `UPLOAD_DIR` | Pasta de um disco persistente |
+| `DATABASE_URL` e `REDIS_URL` | O MySQL do provedor escolhido (com `?ssl=true` se ele exigir TLS) e o endereço interno do Key Value |
+| Disco persistente | Montado em `/app/uploads`, que é a pasta que a imagem já usa (não precisa definir `UPLOAD_DIR`) |
 | Antes de cada versão subir | `prisma migrate deploy` |
 | Health check | `/ready` |
 
-O passo a passo completo do deploy está em [`arquitetura.md`](../docs/arquitetura.md#produção).
+O passo a passo completo do deploy, com o que o Render cobra e o que ele não oferece, está no [`DEPLOY.md`](../DEPLOY.md).
 
 ## Como contribuir
 

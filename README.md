@@ -48,7 +48,7 @@ A API concentra as regras de negócio e todas as decisões de acesso. O front s�
 | Testes | Vitest nos dois projetos, mais Testing Library no front |
 | Qualidade | ESLint, Prettier, Husky, lint-staged e commitlint |
 | Automação | GitHub Actions, CodeQL, gitleaks e Dependabot |
-| Hospedagem | Vercel (front) e Render (API), com MySQL e Redis gerenciados |
+| Hospedagem | Vercel (front) e Render (API e Redis), com o MySQL em um provedor à parte |
 
 ## Estrutura do repositório
 
@@ -121,6 +121,7 @@ Cada etapa e o motivo dela estão em [`docs/secure-sdlc.md`](docs/secure-sdlc.md
 | --- | --- |
 | [`backend/README.md`](backend/README.md) | Como rodar, configurar, testar e publicar a API |
 | [`frontend/README.md`](frontend/README.md) | Como rodar, configurar, testar e publicar o front |
+| [`DEPLOY.md`](DEPLOY.md) | Roteiro de deploy: Vercel, Render, MySQL, Redis, domínios e conferência final |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Estrutura do código, modelo de dados, testes e deploy |
 | [`docs/api.md`](docs/api.md) | Todos os endpoints e as permissões de cada um |
 | [`docs/seguranca.md`](docs/seguranca.md) | Decisões de segurança e o motivo de cada uma |

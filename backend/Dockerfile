@@ -24,6 +24,8 @@ RUN npx prisma generate
 EXPOSE 3333
 CMD ["npm", "start"]
 
+# Este estágio tem de ser o ÚLTIMO do arquivo: o Render não deixa escolher o
+# estágio, ele constrói o arquivo inteiro e publica o último.
 FROM node:24-alpine3.23 AS production
 WORKDIR /app
 ENV NODE_ENV=production
